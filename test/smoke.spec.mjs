@@ -123,6 +123,74 @@ test('you cannot walk off the walkway edge in the socials room', async ({ page }
   expect(await page.evaluate(() => window.__game.room)).toBe('socials');
 });
 
+test('browser back during a passage animation wins: the animation does not take you on', async ({ page }) => {
+  await openRoom(page, 'projects');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const exit = await exitOf(page);
+  await walkTo(page, exit.x + exit.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => window.__game.room === 'hub' && window.__game.ready && window.__game.moving === false);
+  const door = await thing(page, 'about');
+  await walkTo(page, door.x + door.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(150);
+  await page.goBack();
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => [window.__game.room, location.hash])).toEqual(['projects', '#/projects']);
+});
+
+test('pressing down right after arriving in the socials room still flies the moth down', async ({ page }) => {
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.press('ArrowDown');
+  // The moth carries you down below the walkway (y 148) before the room changes.
+  await page.waitForFunction(() => window.__game.room === 'socials' && window.__game.moth.pos.y > 150, null, { timeout: 2500 });
+  await page.waitForFunction(() => window.__game.room === 'hub' && window.__game.ready);
+});
+
+test('a blog list that never arrives does not hold the game on the loading screen', async ({ page }) => {
+  await page.route('**/blog/posts.json', () => {}); // never answers
+  await page.goto('/#/blog');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog', null, { timeout: 12000 });
+  await expect(page.locator('#loading')).toBeHidden();
+  expect(await page.evaluate(() => window.__game.things.map((t) => t.kind))).toContain('engraving');
+});
+
+test('a broken blog list (not an array) still opens the blog room', async ({ page }) => {
+  await page.route('**/blog/posts.json', (r) => r.fulfill({ contentType: 'application/json', body: 'null' }));
+  await page.goto('/#/blog');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog');
+  await expect(page.locator('#loading')).toBeHidden();
+});
+
+test('if the game never finishes loading, the visitor lands on the simple page', async ({ page }) => {
+  test.setTimeout(40000);
+  await page.route('**/vendor/kaplay.mjs', () => {}); // never answers
+  await page.goto('/');
+  await page.waitForURL('**/simple.html', { timeout: 22000 });
+});
+
+test('the simple mode button stays usable on top of the loading screen', async ({ page }) => {
+  await page.route('**/vendor/kaplay.mjs', () => {});
+  await page.goto('/');
+  await expect(page.locator('#loading')).toBeVisible();
+  await page.click('#mode-toggle', { timeout: 3000 });
+  await page.waitForURL('**/simple.html');
+});
+
+test('with many posts the blog room scrolls, and up at a post sign opens the post', async ({ page }) => {
+  const posts = Array.from({ length: 12 }, (_, i) => ({ title: `post ${i}`, date: `2026-12-${String(i + 1).padStart(2, '0')}`, url: `/blog/p${i}.html` }));
+  await page.route('**/blog/posts.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(posts) }));
+  await page.route('**/blog/p11.html', (r) => r.fulfill({ contentType: 'text/html', body: '<title>p11</title>post eleven' }));
+  await page.goto('/#/blog');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog' && window.__game.moving === false);
+  const last = await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'stele').at(-1));
+  expect(last.x).toBeGreaterThan(320);
+  await walkTo(page, last.x + 10);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForURL('**/blog/p11.html');
+});
+
 test('the about room: the first sign holds the bio; esc closes it and stays in the room', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
@@ -166,6 +234,7 @@ test('the hub has no link crystals; striking one in the socials room opens its l
   await page.keyboard.down('Space');
   await page.waitForTimeout(170);
   await page.keyboard.press('x');
+  await page.waitForTimeout(350); // past the strike cooldown, so only the link gate can stop a second tab
   await page.keyboard.press('x');
   await page.keyboard.up('Space');
   await page.waitForTimeout(800);

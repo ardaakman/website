@@ -34,7 +34,7 @@ body.ready { visibility: visible; }
   pointer-events: none;
 }
 #mode-toggle {
-  position: fixed; top: 16px; right: 18px;
+  position: fixed; top: 16px; right: 18px; z-index: 60; /* above the loading screen */
   font: 500 12px var(--mono); letter-spacing: 0.08em;
   color: var(--pale); background: rgba(8, 24, 20, 0.6);
   border: 1px solid rgba(244, 241, 224, 0.4); border-radius: 2px;

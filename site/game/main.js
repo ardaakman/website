@@ -1,6 +1,31 @@
 // Game homepage: boot, routing between rooms, the player, and every interaction.
 import { initialMode } from './mode.js';
 
+// Loading screen: the bar moves one step per part loaded (9 modules, the blog list, the sprites).
+const LOAD_STEPS = 11;
+const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
+const LOAD_GIVE_UP_MS = 15000;
+const POSTS_TIMEOUT_MS = 4000;
+let gameShown = false; // set once the first room is ready
+const loadStart = performance.now();
+let loaded = 0;
+function loadStep(value) {
+  loaded += 1;
+  const fill = document.getElementById('loading-fill');
+  if (fill) fill.style.width = `${Math.min(100, Math.round((loaded / LOAD_STEPS) * 10) * 10)}%`;
+  return value;
+}
+function hideLoading() {
+  gameShown = true;
+  const el = document.getElementById('loading');
+  if (!el || el.classList.contains('done')) return;
+  const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
+  setTimeout(() => {
+    el.classList.add('done');
+    setTimeout(() => { el.hidden = true; }, 500);
+  }, left);
+}
+
 const mode = initialMode({
   saved: localStorage.getItem('mode'),
   touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
@@ -13,29 +38,18 @@ if (mode === 'simple') {
 } else {
   // Show the page (with the loading screen on top) right away.
   document.body.classList.add('ready');
-  // If any part of the game fails to load, show the simple page instead of a blank one.
-  boot().catch(() => location.replace('/simple.html'));
-}
-
-// Loading screen: the bar moves one step per part loaded (9 modules, the blog list, the sprites).
-const LOAD_STEPS = 11;
-const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
-const loadStart = performance.now();
-let loaded = 0;
-function loadStep(value) {
-  loaded += 1;
-  const fill = document.getElementById('loading-fill');
-  if (fill) fill.style.width = `${Math.min(100, Math.round((loaded / LOAD_STEPS) * 10) * 10)}%`;
-  return value;
-}
-function hideLoading() {
-  const el = document.getElementById('loading');
-  if (!el || el.classList.contains('done')) return;
-  const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
-  setTimeout(() => {
-    el.classList.add('done');
-    setTimeout(() => { el.hidden = true; }, 500);
-  }, left);
+  // The simple mode button works even while the game is still loading.
+  document.getElementById('mode-toggle').addEventListener('click', () => {
+    localStorage.setItem('mode', 'simple');
+    location.href = '/simple.html';
+  });
+  // If any part of the game fails to load, or loading takes too long, show the simple page
+  // instead of a blank page or an endless loading screen.
+  const toSimple = () => { if (!gameShown) location.replace('/simple.html'); };
+  setTimeout(toSimple, LOAD_GIVE_UP_MS);
+  addEventListener('error', toSimple);
+  addEventListener('unhandledrejection', toSimple);
+  boot().catch(toSimple);
 }
 
 async function boot() {
@@ -63,10 +77,6 @@ async function boot() {
   const hint = document.getElementById('hint');
   const title = document.getElementById('title');
 
-  document.getElementById('mode-toggle').addEventListener('click', () => {
-    localStorage.setItem('mode', 'simple');
-    location.href = '/simple.html';
-  });
   wirePanel();
 
   // ---------- canvas size: largest whole-number scale that fits ----------
@@ -105,8 +115,9 @@ async function boot() {
   let prevRoom = null;
   let posts = [];
   try {
-    const r = await fetch('/blog/posts.json', { cache: 'no-cache' });
-    if (r.ok) posts = await r.json();
+    const r = await fetch('/blog/posts.json', { cache: 'no-cache', signal: AbortSignal.timeout(POSTS_TIMEOUT_MS) });
+    const list = r.ok ? await r.json() : [];
+    if (Array.isArray(list)) posts = list.filter((p) => p && typeof p.title === 'string' && typeof p.url === 'string');
   } catch { /* no posts file: the blog room shows its empty engraving */ }
   loadStep();
 
@@ -124,9 +135,14 @@ async function boot() {
     location.hash = hashFor(room);
   }
 
+  // Each scene gets a token; a route change bumps it at once, so callbacks still running in the
+  // old scene (a passage animation, a fade to a post) see they are stale and do nothing.
+  let sceneToken = 0;
+
   async function route() {
     const room = parseRoute(location.hash);
     if (room === G.room && G.ready) return;
+    sceneToken += 1;
     G.ready = false;
     state.transitioning = true;
     closePanel();
@@ -137,6 +153,8 @@ async function boot() {
 
   // ---------- the scene ----------
   k.scene('world', ({ room }) => {
+    const token = ++sceneToken;
+    const live = () => token === sceneToken;
     G.room = room;
     G.moving = true;
     state.transitioning = true;
@@ -163,14 +181,13 @@ async function boot() {
     addCave(k, { width, seed: room, gaps, treetop: room === 'socials' });
     addAtmosphere(k, { width, seed: room });
 
-    // Solid floor, with the lift as its own platform, and side walls.
+    // Solid floor and side walls.
     const solid = (x, y, w, h) => k.add([k.rect(w, h), k.pos(x, y), k.area(), k.body({ isStatic: true }), k.opacity(0)]);
-    let liftBody = null;
-    if (lift) {
-      solid(-20, GROUND_Y, lift.x + 20, 40);
-      solid(lift.x + lift.w, GROUND_Y, width - lift.x - lift.w + 20, 40);
-      liftBody = solid(lift.x, GROUND_Y, lift.w, 40);
-    } else if (room === 'socials') {
+    // One unbroken floor. The lift shaft is only drawn: whoever rides the lift is a stand-in with
+    // no physics, so the floor needs no hole, and a single piece has no seams to snag on.
+    if (room !== 'socials') {
+      solid(-20, GROUND_Y, width + 40, 40);
+    } else {
       solid(SOCIALS_EDGE, GROUND_Y, width - SOCIALS_EDGE + 20, 40);
       solid(SOCIALS_EDGE - 4, 0, 4, H); // railing at the walkway edge
       k.add([k.z(-3), {
@@ -180,8 +197,6 @@ async function boot() {
           k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 3, GROUND_Y - 13), width: 4, height: 2, color: col('#d39a5c') });
         },
       }]);
-    } else {
-      solid(-20, GROUND_Y, width + 40, 40);
     }
     solid(-12, 0, 12, H);
     solid(width, 0, 12, H);
@@ -267,8 +282,9 @@ async function boot() {
       } else if (t.kind === 'moth') {
         // A big friendly moth hovering in place. While it carries someone, `busy` stops the hover.
         const home = t.to === 'hub' ? k.vec2(30, GROUND_Y - 26) : k.vec2(t.x + t.w / 2, GROUND_Y - 26);
-        const m = { pos: home.clone(), home, busy: false };
+        const m = { pos: home.clone(), home, busy: false, back: null };
         objs[t.id] = m;
+        G.moth = m;
         k.add([k.z(9), {
           draw() {
             const tt = k.time();
@@ -450,13 +466,13 @@ async function boot() {
         tween(0, 1, 0.2, (v) => { p.opacity = v; });
         await tween(cx, cx + 16, 0.35, (v) => { p.pos.x = v; }, k.easings.linear);
         p.play('idle');
-        tween(1, 0, 0.3, (v) => { o.open = v; });
+        o.anim = k.tween(1, 0, 0.3, (v) => { o.open = v; }, k.easings.easeInOutQuad);
       } else if (t.kind === 'lift') {
         // Up from the shaft in the hub, down from the canopy in the blog room.
         const from = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 16;
         p = standIn(cx, from, 'idle');
         p.z = 10;
-        await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
+        await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
         k.shake(1);
       } else if (t.kind === 'moth') {
         // The moth brings you: down from the canopy in the hub, up from below in the socials room.
@@ -473,7 +489,8 @@ async function boot() {
         ride.cancel();
         p.pos = k.vec2(drop.x, GROUND_Y);
         p.play('idle');
-        tween(m.pos.clone(), m.home, 0.6, (v) => { m.pos = v; }).then(() => { m.busy = false; });
+        m.back = k.tween(m.pos.clone(), m.home, 0.6, (v) => { m.pos = v; }, k.easings.easeInOutQuad);
+        m.back.onEnd(() => { m.busy = false; m.back = null; });
       }
       player.pos = k.vec2(p.pos.x, GROUND_Y);
       player.vel = k.vec2(0, 0);
@@ -491,7 +508,8 @@ async function boot() {
       if (t.kind === 'door' || t.kind === 'gate') {
         p.flipX = cx < p.pos.x;
         if (t.kind === 'gate') k.shake(1);
-        tween(0, 1, 0.4, (v) => { o.open = v; });
+        o.anim?.cancel();
+        tween(o.open, 1, 0.4, (v) => { o.open = v; });
         await tween(p.pos.x, cx, 0.3, (v) => { p.pos.x = v; }, k.easings.linear);
         p.play('idle');
         await tween(1, 0, 0.25, (v) => { p.opacity = v; });
@@ -500,10 +518,13 @@ async function boot() {
         p.play('idle');
         p.pos.x = cx;
         const to = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 24;
-        tween(GROUND_Y, to, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeInQuad);
+        tween(GROUND_Y, to, 0.9, (v) => { o.y = v; p.pos.y = v; }, k.easings.easeInQuad);
         await wait(0.5);
       } else if (t.kind === 'moth') {
         const m = o;
+        // It may still be flying home from dropping you off: stop that, it is needed now.
+        m.back?.cancel();
+        m.back = null;
         m.busy = true;
         p.z = 8.5;
         p.play('idle');
@@ -521,7 +542,7 @@ async function boot() {
           await wait(0.5);
         }
       }
-      goRoom(t.to);
+      if (live()) goRoom(t.to);
     }
 
     const near = () => {
@@ -597,7 +618,7 @@ async function boot() {
         });
       } else if (action === 'post') {
         state.transitioning = true;
-        setFade(true).then(() => { location.href = t.item.url; });
+        setFade(true).then(() => { if (live()) location.href = t.item.url; });
       }
     }
 
@@ -728,7 +749,11 @@ async function boot() {
     hideLoading();
     setFade(false);
     canvas.focus();
-    const done = () => { state.transitioning = false; G.moving = false; };
+    const done = () => {
+      if (!live()) return;
+      state.transitioning = false;
+      G.moving = false;
+    };
     if (entry) arrive(entry).then(done);
     else done();
   });

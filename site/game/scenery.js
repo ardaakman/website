@@ -155,11 +155,14 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
       for (const tr of trunks) {
         k.drawRect({ pos: k.vec2(tr.x + camX * 0.6, CEILING_Y), width: tr.w, height: GROUND_Y - CEILING_Y, color: col(C.far) });
       }
+      const seen = (x, r) => x + r >= camX - 4 && x - r <= camX + 324;
       for (const b of far) {
+        if (!seen(b.x + camX * 0.6, b.r)) continue;
         k.drawCircle({ pos: k.vec2(b.x + camX * 0.6, b.y), radius: b.r, color: col(C.far) });
         k.drawCircle({ pos: k.vec2(b.x + camX * 0.6 - b.r * 0.3, b.y - b.r * 0.35), radius: b.r * 0.45, color: col(C.farHi), opacity: 0.6 });
       }
       for (const b of mid) {
+        if (!seen(b.x + camX * 0.3, b.r)) continue;
         k.drawCircle({ pos: k.vec2(b.x + camX * 0.3, b.y), radius: b.r, color: col(C.mid) });
         k.drawCircle({ pos: k.vec2(b.x + camX * 0.3 - b.r * 0.3, b.y - b.r * 0.4), radius: b.r * 0.4, color: col(C.midHi), opacity: 0.7 });
       }
@@ -170,13 +173,19 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
   k.add([k.z(-50), {
     draw() {
       const t = k.time();
+      // Only what the camera shows, so wide rooms stay as cheap as one screen.
+      const L = k.getCamPos().x - 170;
+      const R = L + 340;
+      const seen = (x) => x >= L && x <= R;
       k.drawRect({ pos: k.vec2(-10, 0), width: width + 20, height: CEILING_Y - 8, color: col(C.canopy) });
-      for (const l of deep) k.drawCircle({ pos: k.vec2(l.x, l.y), radius: l.r, color: col(l.c) });
+      for (const l of deep) if (seen(l.x)) k.drawCircle({ pos: k.vec2(l.x, l.y), radius: l.r, color: col(l.c) });
       for (const l of leaves) {
+        if (!seen(l.x)) continue;
         k.drawCircle({ pos: k.vec2(l.x, CEILING_Y - 10 + l.dy), radius: l.r, color: col(C.canopyLeaf) });
         k.drawRect({ pos: k.vec2(l.x - 1, CEILING_Y - 12 + l.dy - l.r * 0.4), width: 2, height: 1, color: col(C.canopyHi) });
       }
       for (const v of vines) {
+        if (!seen(v.x)) continue;
         const sway = Math.sin(t * 0.9 + v.phase) * 1.5;
         const x0 = v.x;
         const y0 = CEILING_Y - 8;
@@ -189,7 +198,7 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
       }
 
       // Soil and grass, with openings for the gaps.
-      for (let x = -10; x < width + 10; x++) {
+      for (let x = Math.max(-10, Math.floor(L)); x < Math.min(width + 10, Math.ceil(R)); x++) {
         if (inGap(x)) continue;
         if (treetop) {
           // A plank walkway on a thick branch.
@@ -205,16 +214,16 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
         k.drawRect({ pos: k.vec2(x, GROUND_Y + 2), width: 1, height: (x * 7) % 3 === 0 ? 2 : 1, color: col(C.grass2) });
       }
       if (!treetop) for (const p of pebbles) {
-        if (!inGap(p.x)) k.drawRect({ pos: k.vec2(p.x, p.y), width: 1, height: 1, color: col(C.pebble) });
+        if (seen(p.x) && !inGap(p.x)) k.drawRect({ pos: k.vec2(p.x, p.y), width: 1, height: 1, color: col(C.pebble) });
       }
       if (!treetop) for (const tf of tufts) {
-        if (inGap(tf.x)) continue;
+        if (!seen(tf.x) || inGap(tf.x)) continue;
         const lean = Math.round(Math.sin(t * 1.4 + tf.phase) * 0.7);
         k.drawRect({ pos: k.vec2(tf.x, GROUND_Y - tf.h), width: 1, height: tf.h, color: col(C.grass2) });
         k.drawRect({ pos: k.vec2(tf.x + lean, GROUND_Y - tf.h - 1), width: 1, height: 1, color: col(C.grass) });
       }
       if (!treetop) for (const m of mushrooms) {
-        if (inGap(m.x)) continue;
+        if (!seen(m.x) || inGap(m.x)) continue;
         const h = m.big ? 5 : 3;
         k.drawCircle({ pos: k.vec2(m.x + 1, GROUND_Y - h), radius: 8, color: col(C.mushCap), opacity: 0.08 + 0.04 * Math.sin(t * 2 + m.x) });
         k.drawRect({ pos: k.vec2(m.x, GROUND_Y - h), width: 2, height: h, color: col(C.mushStem) });
@@ -222,7 +231,7 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
         k.drawRect({ pos: k.vec2(m.x - (m.big ? 1 : 0), GROUND_Y - h - 3), width: m.big ? 4 : 2, height: 1, color: col(C.mushCap) });
       }
       if (!treetop) for (const f of flowers) {
-        if (inGap(f.x)) continue;
+        if (!seen(f.x) || inGap(f.x)) continue;
         const bob = Math.round(Math.sin(t * 1.6 + f.phase) * 0.6);
         k.drawRect({ pos: k.vec2(f.x, GROUND_Y - f.h), width: 1, height: f.h, color: col(C.grass2) });
         k.drawRect({ pos: k.vec2(f.x - 1 + bob, GROUND_Y - f.h - 1), width: 3, height: 1, color: col(f.c) });
@@ -268,7 +277,9 @@ export function addAtmosphere(k, { width, seed }) {
     draw() {
       drawFog(front);
       const t = k.time();
+      const L = k.getCamPos().x - 170;
       for (const f of flies) {
+        if (f.x < L - 12 || f.x > L + 352) continue;
         const x = Math.round(f.x + Math.sin(t * f.speed + f.phase) * 10);
         const y = Math.round(f.y + Math.cos(t * f.speed * 1.3 + f.phase) * 6);
         const on = Math.max(0, Math.sin(t * 1.7 + f.phase * 3));
@@ -277,7 +288,7 @@ export function addAtmosphere(k, { width, seed }) {
         k.drawRect({ pos: k.vec2(x, y), width: 1, height: 1, color: col(C.firefly), opacity: on });
       }
       for (const b of butterflies) {
-        b.x += Math.sin(t * 0.5 + b.phase) * 0.35 + 0.12;
+        b.x += (Math.sin(t * 0.5 + b.phase) * 0.35 + 0.12) * 60 * k.dt();
         if (b.x > width + 10) b.x = -10;
         const y = Math.round(b.y + Math.sin(t * 2.2 + b.phase) * 8);
         const x = Math.round(b.x);
