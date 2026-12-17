@@ -11,3 +11,9 @@ package-lock.json
 .vscode/
 /.playwright-mcp/
 /.netlify/
+
+# Local tooling
+.superpowers/
+test-results/
+playwright-report/
+*.tmp.mjs

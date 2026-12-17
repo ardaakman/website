@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Arda Akman — software engineer building backend systems, infrastructure, and developer tooling." />
+  <meta property="og:title" content="Arda Akman" />
+  <meta property="og:description" content="Software engineer building backend systems, infrastructure, and developer tooling." />
+  <meta property="og:image" content="/profile.jpg" />
+  <meta property="og:type" content="website" />
+  <title>Arda Akman</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>A</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/game/ui.css" />
+  <link rel="modulepreload" href="/vendor/kaplay.mjs" />
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" tabindex="0" aria-label="A dark cavern. Use the arrow keys to walk, space to jump, x to strike. Or switch to simple mode."></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="hint" aria-hidden="true"></div>
+    <div id="fade" aria-hidden="true"></div>
+  </main>
+
+  <div id="title">arda akman</div>
+  <button id="mode-toggle" type="button">simple mode</button>
+  <div id="guide">← → move · space jump · x strike · ↑ read / enter · ↓ descend · esc close</div>
+
+  <div id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" hidden>
+    <div class="frame">
+      <h2 id="panel-title"></h2>
+      <div id="panel-body"></div>
+      <p class="close-hint">esc to close</p>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">This page needs JavaScript. <a href="/simple.html">See the simple version.</a></p></noscript>
+  <script type="module" src="/game/main.js"></script>
+</body>
+</html>

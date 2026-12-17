@@ -9,5 +9,8 @@
     "build": "node build-blog.js",
     "test": "node --test test/*.test.mjs",
     "smoke": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

@@ -11,7 +11,7 @@ export const THINGS = [
   { id: 'crystal-github', kind: 'crystal', link: 'github', x: 84, y: 86, w: 10, h: 18 },
   { id: 'crystal-linkedin', kind: 'crystal', link: 'linkedin', x: 106, y: 82, w: 10, h: 18 },
   { id: 'crystal-twitter', kind: 'crystal', link: 'twitter', x: 128, y: 86, w: 10, h: 18 },
-  { id: 'lift', kind: 'lift', x: 160, y: GROUND_Y - 2, w: 30, h: 6 },
+  { id: 'lift', kind: 'lift', x: 160, y: GROUND_Y, w: 30, h: 6 },
   { id: 'gate', kind: 'gate', x: 214, y: GROUND_Y - 38, w: 30, h: 38 },
   { id: 'bench', kind: 'bench', x: 270, y: GROUND_Y - 10, w: 30, h: 10 },
 ];

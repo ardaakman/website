@@ -17,7 +17,7 @@ const START_X = 64;
 // width = max(320, 64 + 72 per item). Things stand on the ground, spaced 72 px.
 export function roomLayout(room, items) {
   if (!items.length) {
-    return { width: 320, things: [{ id: `${room}-empty`, kind: 'engraving', x: 130, y: 104, w: 60, h: 30, item: null }] };
+    return { width: 320, things: [{ id: `${room}-empty`, kind: 'engraving', x: 132, y: 112, w: 56, h: 36, item: null }] };
   }
   const width = Math.max(320, START_X + SPACING * items.length);
   const offset = width === 320 ? (320 - SPACING * items.length) / 2 + 12 : START_X;

@@ -1,0 +1,104 @@
+:root {
+  --ink: #06080f;
+  --pale: #dfe9f7;
+  --glow: #9fd8ff;
+  --muted: #7d8aa6;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: var(--ink); color: var(--pale); overflow: hidden; }
+/* Hidden until main.js decides to stay on the game, so a redirect never flashes. */
+body { visibility: hidden; font-family: var(--serif); }
+body.ready { visibility: visible; }
+
+#stage { position: fixed; inset: 0; display: grid; place-items: center; }
+#game {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  outline: none;
+}
+#vignette, #fade { position: absolute; pointer-events: none; }
+#vignette {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(3, 4, 9, 0.75) 100%);
+}
+#fade { inset: 0; background: #000; opacity: 0; transition: opacity 0.45s ease; }
+#fade.on { opacity: 1; }
+
+#title {
+  position: fixed; top: 18px; left: 22px;
+  font-size: 22px; font-weight: 500; letter-spacing: 0.12em; text-transform: lowercase;
+  color: var(--pale); text-shadow: 0 0 12px rgba(159, 216, 255, 0.35);
+  pointer-events: none;
+}
+#mode-toggle {
+  position: fixed; top: 16px; right: 18px;
+  font: 500 12px var(--mono); letter-spacing: 0.08em;
+  color: var(--pale); background: rgba(6, 8, 15, 0.6);
+  border: 1px solid rgba(223, 233, 247, 0.35); border-radius: 2px;
+  padding: 7px 12px; cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+#mode-toggle:hover, #mode-toggle:focus-visible { border-color: var(--pale); box-shadow: 0 0 12px rgba(159, 216, 255, 0.35); outline: none; }
+
+#guide {
+  position: fixed; left: 18px; bottom: 16px;
+  font: 12px var(--mono); letter-spacing: 0.04em; color: var(--muted);
+  background: rgba(6, 8, 15, 0.55); padding: 6px 10px; border-left: 1px solid rgba(159, 216, 255, 0.4);
+  pointer-events: none;
+}
+
+#hint {
+  position: absolute; transform: translate(-50%, -100%);
+  font: 500 13px var(--mono); letter-spacing: 0.06em; color: var(--pale);
+  text-shadow: 0 0 8px rgba(159, 216, 255, 0.9);
+  white-space: nowrap; pointer-events: none; opacity: 0;
+  transition: opacity 0.25s ease;
+  animation: hint-bob 1.6s ease-in-out infinite;
+}
+#hint.on { opacity: 1; }
+@keyframes hint-bob { 50% { margin-top: -4px; } }
+
+#panel {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: rgba(3, 4, 9, 0.35);
+}
+#panel[hidden] { display: none; }
+#panel .frame {
+  position: relative; width: min(560px, calc(100vw - 48px)); padding: 30px 36px 22px;
+  background: linear-gradient(180deg, rgba(14, 18, 31, 0.96), rgba(8, 10, 19, 0.97));
+  border: 1px solid rgba(223, 233, 247, 0.55);
+  box-shadow: 0 0 0 4px rgba(8, 10, 19, 0.9), 0 0 0 5px rgba(223, 233, 247, 0.25), 0 0 40px rgba(159, 216, 255, 0.15);
+  animation: panel-in 0.35s ease-out both;
+}
+/* Small ornaments on the top and bottom edges. */
+#panel .frame::before, #panel .frame::after {
+  content: '◆'; position: absolute; left: 50%; transform: translateX(-50%);
+  font-size: 10px; color: var(--pale); background: #0b0e19; padding: 0 8px;
+}
+#panel .frame::before { top: -8px; }
+#panel .frame::after { bottom: -8px; }
+#panel h2 { font-weight: 500; font-size: 26px; letter-spacing: 0.08em; text-align: center; margin-bottom: 14px; }
+#panel h2:empty { display: none; }
+#panel-body { font-size: 20px; line-height: 1.55; color: #c9d3e4; }
+#panel-body p + p { margin-top: 12px; }
+#panel-body a { color: var(--pale); border-bottom: 1px solid rgba(159, 216, 255, 0.5); text-decoration: none; }
+#panel-body a:hover { border-bottom-color: var(--pale); text-shadow: 0 0 8px rgba(159, 216, 255, 0.7); }
+#panel-body .links { margin-top: 16px; font: 13px var(--mono); display: flex; gap: 18px; }
+#panel .close-hint { margin-top: 18px; text-align: right; font: 11px var(--mono); color: var(--muted); }
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* Typewriter: each word fades in after the one before. */
+.tw { opacity: 0; animation: tw-in 0.25s ease forwards; }
+#panel.done .tw { animation: none; opacity: 1; }
+@keyframes tw-in { to { opacity: 1; } }
+
+.noscript { position: fixed; inset: 0; display: grid; place-items: center; visibility: visible; }
+.noscript a { color: var(--pale); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tw { animation: none; opacity: 1; }
+  #hint { animation: none; }
+}
