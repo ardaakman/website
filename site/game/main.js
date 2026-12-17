@@ -31,7 +31,7 @@ async function boot() {
   const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove } = world;
   const { parseRoute, hashFor, roomLayout } = rooms;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
-  const { addCave, addAtmosphere, archMap } = scenery;
+  const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
 
   document.body.classList.add('ready');
   const canvas = document.getElementById('game');
@@ -72,11 +72,12 @@ async function boot() {
   }
   const arch = archMap();
   k.loadSprite('arch', toCanvas(parsePixelMap(arch, PALETTE)));
+  k.loadSprite('stumpdoor', toCanvas(parsePixelMap(doorMap(), PALETTE)));
 
   // ---------- shared state ----------
   const state = { panelOpen: false, transitioning: false };
   const linkGate = createGate(800, () => performance.now());
-  const G = (window.__game = { ready: false, room: 'hub', player: { x: 0, y: 0 }, things: [] });
+  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [] });
   let prevRoom = null;
   let posts = [];
   try {
@@ -86,13 +87,6 @@ async function boot() {
 
   const col = (h) => k.Color.fromHex(h);
   const ABOUT_TITLES = ['what i do', "where i've been", 'what i like', 'reach out'];
-  const HINTS = {
-    tablet: '↑ about',
-    lift: '↓ blog',
-    gate: '↑ projects',
-    bench: '↑ rest',
-    door: '↑ back',
-  };
 
   function setFade(on) {
     fade.classList.toggle('on', on);
@@ -119,25 +113,27 @@ async function boot() {
   // ---------- the scene ----------
   k.scene('world', ({ room }) => {
     G.room = room;
-    state.transitioning = false;
+    G.moving = true;
+    state.transitioning = true;
     state.panelOpen = false;
     title.textContent = room === 'hub' ? 'arda akman' : `arda akman · ${room}`;
 
-    // Things in this room.
+    // Things in this room. In a room, the first thing is the way back to the hub.
     let width = W;
     let things;
     if (room === 'hub') {
       things = THINGS.map((t) => ({ ...t }));
     } else {
-      const items = room === 'about' ? content.bio : room === 'projects' ? content.projects : posts;
+      const items = room === 'about' ? content.bio : room === 'projects' ? content.projects : room === 'socials' ? content.links : posts;
       const layout = roomLayout(room, items);
       width = layout.width;
-      things = [{ id: 'door', kind: 'door', x: 6, y: GROUND_Y - 38, w: 30, h: 38 }, ...layout.things.map((t, i) => ({ ...t, index: i }))];
+      let n = 0;
+      things = layout.things.map((t) => ('item' in t ? { ...t, index: n++ } : { ...t }));
     }
     G.things = things;
     const lift = things.find((t) => t.kind === 'lift');
 
-    addCave(k, { width, seed: room, gaps: lift ? [[lift.x, lift.x + lift.w]] : [] });
+    addCave(k, { width, seed: room, gaps: lift ? [[lift.x, lift.x + lift.w]] : [], treetop: room === 'socials' });
     addAtmosphere(k, { width, seed: room });
 
     // Solid floor, with the lift as its own platform, and side walls.
@@ -158,7 +154,7 @@ async function boot() {
     const objs = {};
     for (const t of things) {
       const cx = t.x + t.w / 2;
-      if (t.kind === 'tablet' || t.kind === 'stone' || t.kind === 'stele') {
+      if (t.kind === 'stone' || t.kind === 'stele') {
         const glow = { level: 0 };
         objs[t.id] = { glow };
         k.add([k.z(-8), {
@@ -196,13 +192,13 @@ async function boot() {
             k.drawRect({ pos: k.vec2(t.x + t.w / 2 - 2, l.y + 1), width: 4, height: 2, color: col('#ffe066'), opacity: 0.6 + 0.4 * Math.sin(k.time() * 4) });
           },
         }]);
-      } else if (t.kind === 'gate' || t.kind === 'door') {
-        const g = { open: t.kind === 'door' ? 1 : 0 };
+      } else if (t.kind === 'gate') {
+        const g = { open: 0 };
         objs[t.id] = g;
         k.add([k.sprite('arch'), k.pos(t.x, t.y), k.z(-7)]);
         k.add([k.z(-6), {
           draw() {
-            // Faint light inside the opening, and bars that rise as the gate opens.
+            // Warm light inside the opening, and bars that rise as the gate opens.
             k.drawRect({ pos: k.vec2(t.x + 6, t.y + 6), width: 18, height: t.h - 6, color: col('#fff3b0'), opacity: 0.06 + g.open * 0.18 });
             const barH = (t.h - 6) * (1 - g.open * 0.85);
             for (let bx = t.x + 7; bx < t.x + 24; bx += 4) {
@@ -211,6 +207,55 @@ async function boot() {
             }
           },
         }]);
+      } else if (t.kind === 'door') {
+        const g = { open: 0 };
+        objs[t.id] = g;
+        k.add([k.sprite('stumpdoor'), k.pos(t.x, t.y), k.z(-7)]);
+        k.add([k.z(-6), {
+          draw() {
+            const o = DOOR_OPENING;
+            k.drawRect({ pos: k.vec2(t.x + o.x, t.y + o.top), width: o.w, height: t.h - o.top, color: col('#fff3b0'), opacity: g.open * 0.16 });
+            // The leaf swings on its left hinge: its columns squeeze toward the hinge as it opens.
+            const cols = Math.max(1, Math.round(o.w * (1 - g.open * 0.8)));
+            for (let i = 0; i < cols; i++) {
+              const lx = o.x + Math.floor((i * o.w) / cols);
+              const dx = lx + 0.5 - 15;
+              const top = Math.ceil(o.cy - Math.sqrt(Math.max(0, o.r * o.r - dx * dx)));
+              const c = i === 0 || i === cols - 1 ? '#6e4527' : i % 4 === 0 ? '#b07a48' : i % 4 === 2 ? '#e6b070' : '#d39a5c';
+              k.drawRect({ pos: k.vec2(t.x + o.x + i, t.y + top), width: 1, height: t.h - top, color: col(c) });
+            }
+            k.drawRect({ pos: k.vec2(t.x + o.x + cols - 3, t.y + 26), width: 2, height: 2, color: col('#e0b060') });
+          },
+        }]);
+      } else if (t.kind === 'ladder') {
+        objs[t.id] = {};
+        const rail = col('#a8703f');
+        const rung = col('#d39a5c');
+        if (t.to !== 'hub') {
+          // A rope ladder hanging from the canopy.
+          k.add([k.z(-3), {
+            draw() {
+              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, t.y), width: 1, height: t.h, color: rail });
+              for (let y = t.y + 6; y < t.y + t.h; y += 5) k.drawRect({ pos: k.vec2(t.x + 1, y), width: t.w - 2, height: 1, color: rung });
+            },
+          }]);
+        } else {
+          // The top of the ladder pokes out of a hole in the walkway.
+          k.add([k.z(-3), {
+            draw() {
+              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, t.y), width: 1, height: t.h, color: rail });
+              k.drawRect({ pos: k.vec2(t.x + 1, t.y + 2), width: t.w - 2, height: 1, color: rung });
+            },
+          }]);
+          // In front of the player, so someone climbing down disappears into the hole.
+          k.add([k.z(11), {
+            draw() {
+              k.drawRect({ pos: k.vec2(t.x - 2, GROUND_Y), width: t.w + 4, height: H - GROUND_Y, color: col('#08130f') });
+              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, GROUND_Y), width: 1, height: H - GROUND_Y, color: rail });
+              for (let y = GROUND_Y + 4; y < H; y += 5) k.drawRect({ pos: k.vec2(t.x + 1, y), width: t.w - 2, height: 1, color: rung });
+            },
+          }]);
+        }
       } else if (t.kind === 'bench') {
         k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(-6)]);
         objs[t.id] = {};
@@ -255,8 +300,8 @@ async function boot() {
       }
     }
 
-    // Lanterns swinging on chains.
-    const lanterns = room === 'hub' ? [70, 200, 256] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
+    // Lanterns swinging on ropes.
+    const lanterns = room === 'hub' ? [84, 210, 290] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
     for (const lx of lanterns) {
       const len = 22 + (lx % 17);
       const l = k.add([k.sprite('lantern'), k.pos(lx, CEILING_Y - 9), k.anchor('top'), k.rotate(0), k.z(-9)]);
@@ -279,14 +324,9 @@ async function boot() {
     }
 
     // ---------- the player ----------
-    let spawn = { x: SPAWN.x, y: SPAWN.y };
-    if (room === 'hub' && prevRoom && prevRoom !== 'hub') {
-      const from = { about: 'tablet', projects: 'gate', blog: 'lift' }[prevRoom];
-      const t = things.find((x) => x.kind === from);
-      if (t) spawn = { x: t.x + t.w / 2 + (from === 'lift' ? 0 : 14), y: GROUND_Y - 20 };
-    } else if (room !== 'hub') {
-      spawn = { x: 44, y: room === 'blog' ? CEILING_Y + 4 : GROUND_Y - 20 };
-    }
+    // In a room you arrive through its way out; in the hub, through the entrance of the room you left.
+    const entry = room === 'hub' ? things.find((t) => t.to === prevRoom) : things.find((t) => t.to === 'hub');
+    const spawn = entry ? { x: entry.x + entry.w / 2 + 16, y: GROUND_Y } : { x: SPAWN.x, y: GROUND_Y };
     const player = k.add([
       k.sprite('player', { anim: 'idle' }),
       k.pos(spawn.x, spawn.y),
@@ -300,11 +340,9 @@ async function boot() {
     k.setGravity(640);
     const SPEED = 82;
     let facing = 1;
-    let lastDir = 0;
     let strikeT = 0;
     let strikeCooldown = 0;
     let sitting = false;
-    let leaving = false;
 
     const color = (h) => k.color(col(h));
     function puff(pos, n, { spread = 30, up = 12, life = 0.45, c = '#9bc48a' } = {}) {
@@ -332,10 +370,94 @@ async function boot() {
     }
 
     player.onGround(() => {
+      if (player.hidden) return;
       player.scale = k.vec2(1.3, 0.72);
       k.tween(player.scale, k.vec2(1, 1), 0.18, (v) => { player.scale = v; }, k.easings.easeOutBack);
       puff(player.pos.add(0, -1), 6);
     });
+
+    // ---------- passages: the same animation going in and coming out ----------
+    // While moving through a passage, the real player is hidden and paused, and a stand-in
+    // with no physics is animated. At the end the player takes the stand-in's place.
+    const tween = (from, to, secs, fn, ease = k.easings.easeInOutQuad) => new Promise((res) => k.tween(from, to, secs, fn, ease).onEnd(res));
+    const wait = (secs) => new Promise((res) => k.wait(secs, res));
+    function standIn(x, y, anim, opacity = 1) {
+      player.hidden = true;
+      player.paused = true;
+      return k.add([k.sprite('player', { anim, flipX: player.flipX }), k.pos(x, y), k.anchor('bot'), k.opacity(opacity), k.z(-6.5)]);
+    }
+
+    async function arrive(t) {
+      const o = objs[t.id];
+      const cx = t.x + t.w / 2;
+      let p;
+      if (t.kind === 'door' || t.kind === 'gate') {
+        p = standIn(cx, GROUND_Y, 'idle', 0);
+        await tween(0, 1, 0.3, (v) => { o.open = v; });
+        p.play('walk');
+        tween(0, 1, 0.2, (v) => { p.opacity = v; });
+        await tween(cx, cx + 16, 0.35, (v) => { p.pos.x = v; }, k.easings.linear);
+        p.play('idle');
+        tween(1, 0, 0.3, (v) => { o.open = v; });
+      } else if (t.kind === 'lift') {
+        // Up from the shaft in the hub, down from the canopy in the blog room.
+        const from = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 16;
+        p = standIn(cx, from, 'idle');
+        p.z = 10;
+        await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
+        k.shake(1);
+      } else if (t.kind === 'ladder') {
+        // Down from the canopy in the hub, up out of the hole in the socials room.
+        const from = room === 'hub' ? CEILING_Y + 6 : GROUND_Y + 22;
+        p = standIn(cx, from, 'climb', room === 'hub' ? 0 : 1);
+        p.z = room === 'hub' ? 10 : 10.5;
+        tween(p.opacity, 1, 0.25, (v) => { p.opacity = v; });
+        await tween(from, GROUND_Y, room === 'hub' ? 1 : 0.6, (v) => { p.pos.y = v; }, k.easings.linear);
+        p.play('walk');
+        await tween(cx, cx + 16, 0.3, (v) => { p.pos.x = v; }, k.easings.linear);
+      }
+      player.pos = k.vec2(p.pos.x, GROUND_Y);
+      player.vel = k.vec2(0, 0);
+      p.destroy();
+      player.hidden = false;
+      player.paused = false;
+    }
+
+    async function leave(t) {
+      state.transitioning = true;
+      G.moving = true;
+      const o = objs[t.id];
+      const cx = t.x + t.w / 2;
+      const p = standIn(player.pos.x, player.pos.y, 'walk');
+      if (t.kind === 'door' || t.kind === 'gate') {
+        p.flipX = cx < p.pos.x;
+        if (t.kind === 'gate') k.shake(1);
+        tween(0, 1, 0.4, (v) => { o.open = v; });
+        await tween(p.pos.x, cx, 0.3, (v) => { p.pos.x = v; }, k.easings.linear);
+        p.play('idle');
+        await tween(1, 0, 0.25, (v) => { p.opacity = v; });
+      } else if (t.kind === 'lift') {
+        p.z = 10;
+        p.play('idle');
+        p.pos.x = cx;
+        const to = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 24;
+        tween(GROUND_Y, to, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeInQuad);
+        await wait(0.5);
+      } else if (t.kind === 'ladder') {
+        p.z = room === 'hub' ? 10 : 10.5;
+        p.play('climb');
+        p.pos.x = cx;
+        if (room === 'hub') {
+          tween(GROUND_Y, CEILING_Y + 6, 0.9, (v) => { p.pos.y = v; }, k.easings.linear);
+          await wait(0.5);
+          tween(1, 0, 0.3, (v) => { p.opacity = v; });
+        } else {
+          tween(GROUND_Y, GROUND_Y + 26, 0.6, (v) => { p.pos.y = v; }, k.easings.linear);
+          await wait(0.4);
+        }
+      }
+      goRoom(t.to);
+    }
 
     const near = () => {
       let best = null;
@@ -351,12 +473,20 @@ async function boot() {
       return best;
     };
     const hintFor = (t) => {
+      if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.to === 'hub' ? 'back' : t.to}`;
       if (t.kind === 'crystal') return `x  ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
       if (t.kind === 'shrine') return `↑ ${t.item.name}`;
       if (t.kind === 'stele') return `↑ ${t.item.title}`;
       if (t.kind === 'engraving') return 'nothing written here yet';
-      return HINTS[t.kind];
+      if (t.kind === 'bench') return '↑ rest';
+      return '';
+    };
+    const hintTop = (t) => {
+      if (t.kind === 'crystal') return t.y + t.h + 26;
+      if (t.kind === 'engraving') return t.y - 12;
+      if (t.kind === 'lift' || t.kind === 'ladder') return GROUND_Y - 24;
+      return t.y - 4;
     };
 
     function show(opts) {
@@ -364,44 +494,22 @@ async function boot() {
       openPanel({ ...opts, onClose: () => { state.panelOpen = false; canvas.focus(); } });
     }
 
-    function leaveRoom() {
-      if (leaving || room === 'hub') return;
-      leaving = true;
-      goRoom('hub');
-    }
-
     function interact(event) {
-      if (!canMove(state) || leaving) return;
+      if (!canMove(state)) return;
       if (sitting && event === 'up') return;
       const t = near();
       if (!t) return;
-      const action = triggerFor(t.kind, event);
+      const action = triggerFor(t, event);
       if (!action) return;
       const o = objs[t.id];
-      if (action === 'about' || action === 'read') {
+      if (action === 'travel') {
+        if (!player.isGrounded()) return;
+        leave(t);
+      } else if (action === 'read') {
         if (!player.isGrounded()) return;
         k.tween(0, 1, 0.3, (v) => { o.glow.level = v; });
-        if (action === 'about') {
-          state.transitioning = true;
-          k.wait(0.35, () => goRoom('about'));
-        } else {
-          show({ title: ABOUT_TITLES[t.index] ?? '', html: `<p>${t.item}</p>` });
-          k.wait(0.6, () => k.tween(1, 0, 0.6, (v) => { o.glow.level = v; }));
-        }
-      } else if (action === 'projects') {
-        if (!player.isGrounded()) return;
-        state.transitioning = true;
-        k.shake(1);
-        k.tween(0, 1, 0.5, (v) => { o.open = v; }, k.easings.easeInOutQuad).onEnd(() => {
-          k.tween(1, 0, 0.25, (v) => { player.opacity = v; });
-          k.wait(0.2, () => goRoom('projects'));
-        });
-      } else if (action === 'blog') {
-        if (!player.isGrounded()) return;
-        state.transitioning = true;
-        player.pos.x = t.x + t.w / 2;
-        k.tween(o.y, o.y + 34, 0.9, (v) => { o.y = v; liftBody.pos.y = v; player.pos.y = v; player.vel = k.vec2(0, 0); }, k.easings.easeInQuad);
-        k.wait(0.5, () => goRoom('blog'));
+        show({ title: ABOUT_TITLES[t.index] ?? '', html: `<p>${t.item}</p>` });
+        k.wait(0.6, () => k.tween(1, 0, 0.6, (v) => { o.glow.level = v; }));
       } else if (action === 'hello') {
         if (!player.isGrounded()) return;
         sitting = true;
@@ -424,8 +532,6 @@ async function boot() {
       } else if (action === 'post') {
         state.transitioning = true;
         setFade(true).then(() => { location.href = t.item.url; });
-      } else if (action === 'leave') {
-        leaveRoom();
       }
     }
 
@@ -496,22 +602,20 @@ async function boot() {
       const dt = k.dt();
       strikeT = Math.max(0, strikeT - dt);
       strikeCooldown = Math.max(0, strikeCooldown - dt);
-      const movable = canMove(state) && !leaving;
+      const movable = canMove(state);
       let dir = 0;
       if (movable) {
         if (k.isKeyDown('left') || k.isKeyDown('a')) dir -= 1;
         if (k.isKeyDown('right') || k.isKeyDown('d')) dir += 1;
       }
       if (sitting && dir !== 0) { sitting = false; player.gravityScale = 1; }
-      if (!sitting) player.move(dir * SPEED, 0);
+      if (!sitting && !player.paused) player.move(dir * SPEED, 0);
       if (dir !== 0) {
         if (dir !== facing && player.isGrounded()) puff(player.pos.add(-dir * 3, -1), 3, { spread: 10, up: 6 });
         facing = dir;
       }
-      lastDir = dir;
       player.flipX = facing < 0;
 
-      if (room !== 'hub' && player.pos.x <= 3 && dir < 0) leaveRoom();
       if (player.pos.y > H + 40) { player.pos = k.vec2(spawn.x, GROUND_Y - 20); player.vel = k.vec2(0, 0); }
 
       const anim = sitting ? 'sit'
@@ -529,9 +633,8 @@ async function boot() {
       if (t) {
         const rect = canvas.getBoundingClientRect();
         const stage = canvas.parentElement.getBoundingClientRect();
-        const top = t.kind === 'crystal' ? t.y + t.h + 26 : t.kind === 'engraving' ? t.y - 12 : t.kind === 'lift' ? GROUND_Y - 24 : t.y - 4;
         hint.style.left = `${rect.left - stage.left + (t.x + t.w / 2 - (camX - W / 2)) * scale}px`;
-        hint.style.top = `${rect.top - stage.top + top * scale}px`;
+        hint.style.top = `${rect.top - stage.top + hintTop(t) * scale}px`;
         hint.textContent = hintFor(t);
         hint.classList.add('on');
       } else {
@@ -545,13 +648,15 @@ async function boot() {
     G.ready = true;
     setFade(false);
     canvas.focus();
+    const done = () => { state.transitioning = false; G.moving = false; };
+    if (entry) arrive(entry).then(done);
+    else done();
   });
 
   // ---------- global keys and focus ----------
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (isPanelOpen()) closePanel();
-      else if (G.room !== 'hub' && !state.transitioning) goRoom('hub');
       return;
     }
     // Keep game keys working after a click elsewhere.

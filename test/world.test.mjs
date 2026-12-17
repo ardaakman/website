@@ -1,17 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THINGS, triggerFor, createGate, canMove, GROUND_Y, W, H } from '../site/game/world.js';
+import { THINGS, PASSAGES, triggerFor, createGate, canMove, GROUND_Y, W, H } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
 test('each thing answers only its own action', () => {
-  assert.equal(triggerFor('tablet', 'up'), 'about');
-  assert.equal(triggerFor('lift', 'down'), 'blog');
-  assert.equal(triggerFor('lift', 'up'), null);
-  assert.equal(triggerFor('gate', 'up'), 'projects');
-  assert.equal(triggerFor('crystal', 'strike'), 'link');
-  assert.equal(triggerFor('crystal', 'up'), null);
-  assert.equal(triggerFor('bench', 'up'), 'hello');
-  assert.equal(triggerFor('tablet', 'strike'), null);
+  const to = (kind, room) => ({ kind, to: room });
+  assert.equal(triggerFor(to('door', 'about'), 'up'), 'travel');
+  assert.equal(triggerFor(to('gate', 'projects'), 'up'), 'travel');
+  assert.equal(triggerFor(to('lift', 'blog'), 'down'), 'travel');
+  assert.equal(triggerFor(to('lift', 'blog'), 'up'), null);
+  assert.equal(triggerFor(to('ladder', 'socials'), 'up'), 'travel');
+  assert.equal(triggerFor(to('ladder', 'socials'), 'down'), null);
+  assert.equal(triggerFor({ kind: 'crystal' }, 'strike'), 'link');
+  assert.equal(triggerFor({ kind: 'crystal' }, 'up'), null);
+  assert.equal(triggerFor({ kind: 'bench' }, 'up'), 'hello');
+  assert.equal(triggerFor({ kind: 'stone' }, 'up'), 'read');
+  assert.equal(triggerFor(to('door', 'about'), 'strike'), null);
+});
+
+test('you leave a room the way you came in: the lift goes back up, the ladder back down', () => {
+  assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'up'), 'travel');
+  assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'down'), null);
+  assert.equal(triggerFor({ kind: 'ladder', to: 'hub' }, 'down'), 'travel');
+  assert.equal(triggerFor({ kind: 'ladder', to: 'hub' }, 'up'), null);
+  assert.equal(triggerFor({ kind: 'door', to: 'hub' }, 'up'), 'travel');
+  assert.equal(triggerFor({ kind: 'gate', to: 'hub' }, 'up'), 'travel');
 });
 
 test('gate lets a key through once per cooldown', () => {
@@ -29,11 +42,12 @@ test('the character cannot move while a panel is open or during a transition', (
   assert.equal(canMove({ panelOpen: false, transitioning: false }), true);
 });
 
-test('hub things sit inside the screen, in order, without overlap', () => {
+test('the hub holds one entrance per room, inside the screen, in order, without overlap', () => {
   assert.equal(W, 320); assert.equal(H, 180); assert.equal(GROUND_Y, 148);
-  const order = THINGS.map((t) => t.kind);
-  assert.deepEqual(order, ['tablet', 'crystal', 'crystal', 'crystal', 'lift', 'gate', 'bench']);
+  assert.deepEqual(THINGS.map((t) => t.kind), ['door', 'ladder', 'lift', 'gate']);
+  assert.deepEqual(THINGS.map((t) => t.to), ['about', 'socials', 'blog', 'projects']);
   for (const t of THINGS) {
+    assert.equal(PASSAGES[t.to], t.kind, t.id);
     assert.ok(t.x >= 0 && t.x + t.w <= W && t.y >= 0 && t.y + t.h <= H, t.id);
   }
   for (let i = 1; i < THINGS.length; i++) {
@@ -41,9 +55,7 @@ test('hub things sit inside the screen, in order, without overlap', () => {
   }
 });
 
-test('crystals hold the three links from the old page', () => {
-  const ids = THINGS.filter((t) => t.kind === 'crystal').map((t) => t.link);
-  assert.deepEqual(ids, ['github', 'linkedin', 'twitter']);
+test('content keeps the three links from the old page', () => {
   assert.deepEqual(content.links.map((l) => l.url), [
     'https://github.com/ardaakman',
     'https://www.linkedin.com/in/arda-akman/',

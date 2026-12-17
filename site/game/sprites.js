@@ -3,13 +3,18 @@
 
 export const PALETTE = {
   k: '#0b1414', // outline / deepest shadow
-  c: '#243a52', // cloak
-  d: '#172839', // cloak shadow
-  l: '#101c26', // legs
-  w: '#f4f6ee', // mask
-  s: '#b9c4b4', // mask shade
-  e: '#0b1414', // eyes
-  h: '#eef1e4', // horn
+  H: '#3b2a20', // hair
+  j: '#5a4030', // hair light
+  S: '#eab890', // skin
+  z: '#c98f66', // skin shade
+  W: '#ffffff', // eye white
+  e: '#1d2a44', // eye
+  m: '#9c5a45', // mouth
+  r: '#e8643f', // hoodie
+  R: '#b8462c', // hoodie shade
+  b: '#2f3a56', // trousers
+  B: '#222a40', // trousers shade
+  x: '#f4f1e0', // shoes
   g: '#fff3c4', // glow
   G: '#ffffff', // bright glow
   t: '#8fa38a', // mossy stone light
@@ -26,6 +31,9 @@ export const PALETTE = {
   O: '#6e4527', // wood dark
   p: '#d39a5c', // wood light
   q: '#f6e6b8', // parchment
+  Q: '#3a2a1e', // bark dark
+  M: '#5a4030', // bark
+  N: '#76563d', // bark light
   v: '#7fd16a', // leaf light
   V: '#3f9a4c', // leaf
   f: '#ff8fb8', // pink flower
@@ -33,37 +41,75 @@ export const PALETTE = {
 };
 
 // ---------- character (12 x 16) ----------
+// A blocky figure: square head, hoodie, trousers. Faces right; the game flips it for left.
 const HEAD = [
-  '.h........h.',
-  '.hh......hh.',
-  '..hh....hh..',
-  '...wwwwww...',
-  '..wwwwwwww..',
-  '..wweeweew..',
-  '..wweeweew..',
-  '..swwwwwws..',
-  '...ssssss...',
+  '..HHHHHHHH..',
+  '..HHHHHHjH..',
+  '..HHSSSSSS..',
+  '..HSSSSSSS..',
+  '..SSSWeSWe..',
+  '..SSSSSSzS..',
+  '..SSSSmmmS..',
+  '..zSSSSSSS..',
 ];
-const BODY = [
-  '..cccccccc..',
-  '.cccccccccc.',
-  '.cdccccccdc.',
-  'ccdccccccdcc',
-  'ccddccccddcc',
+const TORSO = [
+  '..rrrrrrrr..',
+  '.rRrrrrrrRr.',
+  '.rRrrrrrrRr.',
+  '.rRrRRRRrRr.',
+  '.SS.RRRR.SS.',
 ];
-
-const idle0 = [...HEAD, ...BODY, '.cdddccdddc.', '..ll....ll..'];
-const idle1 = ['............', ...HEAD, ...BODY.slice(0, 4), 'ccddccccddcc', '.cdddccdddc.', '..ll....ll..'].slice(0, 16);
+const LEGS = {
+  stand: ['...bbbbbb...', '...bbBbbB...', '...xxxxxx...'],
+  w0: ['...bbbbbb...', '..bbB..bbB..', '.xxx....xxx.'],
+  w1: ['...bbbbbb...', '...bbBbbB...', '...xxx.xxx..'],
+  w2: ['...bbbbbb...', '..Bbb..Bbb..', '.xxx....xxx.'],
+  w3: ['...bbbbbb...', '...Bbb.Bbb..', '..xxx.xxx...'],
+};
+const swing = (front) => [TORSO[0], TORSO[1], TORSO[2], front ? '.rRrRRRRrRSS' : 'SSRrRRRRrRr.', front ? '.SS.RRRR....' : '....RRRR.SS.'];
+const idle0 = [...HEAD, ...TORSO, ...LEGS.stand];
+const idle1 = ['............', ...HEAD, TORSO[0], TORSO[1], TORSO[3], TORSO[4], ...LEGS.stand];
 const walk = [
-  [...HEAD, ...BODY, '.cdddccdddcc', '..l.....ll..'],
-  [...HEAD, ...BODY, 'ccdddccdddc.', '...ll..l....'],
-  [...HEAD, ...BODY, '.cdddccdddc.', '...l..ll....'],
-  [...HEAD, ...BODY, '.ccdddcdddcc', '..ll.....l..'],
+  [...HEAD, ...swing(true), ...LEGS.w0],
+  [...HEAD, ...TORSO, ...LEGS.w1],
+  [...HEAD, ...swing(false), ...LEGS.w2],
+  [...HEAD, ...TORSO, ...LEGS.w3],
 ];
-const jump = [...HEAD, ...BODY.slice(0, 4), 'cccddccddccc', 'cdddcccdddcc', '...l....l...'];
-const fall = [...HEAD, '.cccccccccc.', 'cccccccccccc', '.cdccccccdc.', '..dccccccd..', '..ddccccdd..', '..dddccddd..', '..l......l..'];
-const strike = [...HEAD, ...BODY.slice(0, 3), 'ccdccccccdcc', 'ccddcccccddc', '.cdddccdddcc', '.ll.....ll..'];
-const sit = ['............', '............', ...HEAD, '..cccccccc..', '.cccccccccc.', 'ccddccccddcc', '.ccddddddll.', '.........ll.'];
+const jump = [
+  ...HEAD.slice(0, 6),
+  'SS' + HEAD[6].slice(2, 10) + 'SS',
+  'rr' + HEAD[7].slice(2, 10) + 'rr',
+  'rrrrrrrrrrrr', '..rRrrrrRr..', '..rrrrrrrr..', '..RRRRRRRR..',
+  '...bbbbbb...', '..bbB..bbB..', '..xxx..xxx..', '............',
+];
+const fall = [
+  ...HEAD,
+  'SrrrrrrrrrrS', '.rrRrrrrRrr.', '..rrrrrrrr..', '..RRRRRRRR..',
+  '...bbbbbb...', '..bbB..bbB..', '.xxx....xxx.', '............',
+];
+const strike = [
+  ...HEAD,
+  '..rrrrrrrr..', '.rRrrrrrrrrr', '.rRrrrrrrrSS', '.rRrRRRR....', '.SS.RRRR....',
+  ...LEGS.w0,
+];
+const sit = [
+  '............', '............', ...HEAD,
+  '..rrrrrrrr..', '.rRrrrrrrRr.', '.SSRRRRRRSS.',
+  '..bbbbbbbbb.', '.........bB.', '.........xx.',
+];
+// Climbing, seen from behind: all hair, arms reaching up in turn.
+const BACK = ['..HHHHHHHH..', '..HHHHHHjH..', '..HHHHHHHH..', '..HHHHHHHH..', '..HHHHHHHH..', '..HHHHHHHH..', '..zHHHHHHz..', '..SSSSSSSS..'];
+const climb = (left) => [
+  left ? '.SS.........' : '.........SS.',
+  left ? '.rr.........' : '.........rr.',
+  ...BACK.slice(0, 6),
+  left ? '.rrrrrrrrrRr' : 'rRrrrrrrrrr.',
+  ...TORSO.slice(1, 4),
+  left ? '....RRRR.SS.' : '.SS.RRRR....',
+  left ? '...bbbbbb...' : '...bbbbbb...',
+  left ? '...bB..bbB..' : '...bbB..bB..',
+  left ? '...xx..xxx..' : '...xxx..xx..',
+];
 
 // ---------- strike arc (16 x 16), drawn from code ----------
 function arcFrame(a0, a1, r0, r1) {
@@ -190,7 +236,7 @@ const glyphs = {
 
 export const SPRITES = {
   player: {
-    frames: [idle0, idle1, ...walk, jump, fall, strike, sit],
+    frames: [idle0, idle1, ...walk, jump, fall, strike, sit, climb(true), climb(false)],
     anims: {
       idle: { from: 0, to: 1, loop: true, speed: 1.6 },
       walk: { from: 2, to: 5, loop: true, speed: 10 },
@@ -198,6 +244,7 @@ export const SPRITES = {
       fall: 7,
       strike: 8,
       sit: 9,
+      climb: { from: 10, to: 11, loop: true, speed: 6 },
     },
   },
   slash: { frames: slash, anims: { swing: { from: 0, to: 2, speed: 20 } } },

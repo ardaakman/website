@@ -5,11 +5,14 @@ import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, writeFileSync } fro
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parseRoute, roomLayout, hashFor } from '../site/game/rooms.js';
+import { THINGS } from '../site/game/world.js';
+import { content } from '../site/game/content.js';
 
 test('parseRoute maps hashes to rooms and anything else to the hub', () => {
   assert.equal(parseRoute('#/projects'), 'projects');
   assert.equal(parseRoute('#/about'), 'about');
   assert.equal(parseRoute('#/blog'), 'blog');
+  assert.equal(parseRoute('#/socials'), 'socials');
   assert.equal(parseRoute('#/nope'), 'hub');
   assert.equal(parseRoute(''), 'hub');
   assert.equal(hashFor('about'), '#/about');
@@ -18,16 +21,31 @@ test('parseRoute maps hashes to rooms and anything else to the hub', () => {
 
 test('roomLayout makes one thing per item and widens with the count', () => {
   const l = roomLayout('projects', [{}, {}, {}]);
-  assert.equal(l.things.length, 3);
   assert.equal(l.width, 320);
   assert.equal(roomLayout('projects', new Array(8).fill({})).width, 64 + 72 * 8);
-  assert.ok(l.things.every((t) => t.kind === 'shrine'));
+  assert.equal(l.things.filter((t) => t.kind === 'shrine').length, 3);
+});
+
+test('every room has one way out, the same kind as the hub entrance that leads in', () => {
+  for (const room of ['about', 'projects', 'blog', 'socials']) {
+    for (const items of [[], [{}, {}]]) {
+      const exits = roomLayout(room, items).things.filter((t) => t.to === 'hub');
+      assert.equal(exits.length, 1, room);
+      assert.equal(exits[0].kind, THINGS.find((t) => t.to === room).kind, room);
+    }
+  }
+});
+
+test('the socials room holds a crystal per link and the bench', () => {
+  const l = roomLayout('socials', content.links);
+  assert.deepEqual(l.things.filter((t) => t.kind === 'crystal').map((t) => t.link), ['github', 'linkedin', 'twitter']);
+  assert.equal(l.things.filter((t) => t.kind === 'bench').length, 1);
+  assert.equal(l.width, 320);
 });
 
 test('an empty blog room shows an engraving', () => {
   const l = roomLayout('blog', []);
-  assert.equal(l.things.length, 1);
-  assert.equal(l.things[0].kind, 'engraving');
+  assert.deepEqual(l.things.map((t) => t.kind), ['lift', 'engraving']);
 });
 
 test('build-blog writes posts.json with one entry per post', () => {

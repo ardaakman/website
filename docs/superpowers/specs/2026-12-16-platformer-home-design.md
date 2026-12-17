@@ -30,43 +30,38 @@ This is not a game with levels. It is a playful layout of the same content.
 - Palette: deep teal-green sky bands (#0f2f2e → #1d5240), leaf greens (#3f9a4c, #7fd16a), warm wood
   (#a8703f) and parchment (#f6e6b8), lantern gold (#ffcf6b), pink crystals (#ff9fcf) and small flower
   accents (pink, yellow, white, sky blue).
-- The character is original: a small dark cloak with a pale round mask and two short curved horns.
-  It is inspired by the mood, not a copy of the Knight or any Hollow Knight art.
+- The character is original and blocky, in the spirit of Minecraft's Steve but not a copy: square
+  head with dark hair and a pixel face, coral hoodie, dark trousers. (Revised 2026-12-17: the first
+  cut was a horned mask that looked like a Hollow Knight copy.)
 - Leaf canopy with hanging vines and buds, grassy floor with flowers and glowing mushrooms, round
   bushes and tree trunks in parallax, sunbeams, brass lanterns on ropes. Wooden signposts, not stone
   tablets (stones in a row read as graves).
 - Text panels use Cormorant Garamond (already on the site) inside a thin pale ornate pixel frame.
 
-## The world (one screen, fixed 320×180 pixel grid, scaled up crisp)
-| Thing | Action | Result |
-|---|---|---|
-| Signpost (glowing) | stand in front, press ↑ | glow swells, panel with the bio |
-| Lift platform | stand on it, press ↓ | lift sinks with the character, fade to black, goes to `/blog/` |
-| Arched gate in the rock | stand in front, press ↑ | gate grinds open, panel with projects (SF Court Map) |
-| 3 hanging crystals (GitHub, LinkedIn, Twitter) | strike with X (jump to reach) | crystal shatters into shards, link opens in a new tab, crystal regrows |
-| Bench at the right end | stand on it, press ↑ | character sits, light pulses, "say hi" panel with Twitter DM link |
+## The world (revised 2026-12-17)
+The hub is one screen with four entrances, one per room. Each room is entered and left through the
+same kind of passage, with the same animation both ways, and you come back out at the entrance you
+used.
 
-## Rooms (added 2026-12-16)
-The first screen is a hub cavern. The tablet, gate and lift are entrances to rooms, not panels.
-Each room is its own scene with its own address, built from what the site already has, so a new
-project or blog post adds a new thing to its room with no game code change.
+| Hub entrance | Key in | Room | Address | Way out (left end of the room) | Contents |
+|---|---|---|---|---|---|
+| Wooden door in a tree stump | ↑ | About | `/#/about` | the same door, ↑ | one signpost per bio paragraph; ↑ reads it |
+| Rope ladder up into the canopy | ↑ | Socials | `/#/socials` | the ladder down through a hole in the walkway, ↓ | treetop walkway; 3 crystals (GitHub, LinkedIn, Twitter) struck with X open the link; bench ↑ "say hi" |
+| Lift in a shaft | ↓ | Blog | `/#/blog` | the same lift, back up, ↑ | one signpost per post from `site/blog/posts.json`; ↑ opens the post. No posts: an empty notice board |
+| Mossy stone gate | ↑ | Projects | `/#/projects` | the same gate, ↑ | one shrine per project; ↑ shows blurb + live / source links |
 
-| Room | Address | Entered by | Contents |
-|---|---|---|---|
-| Hub | `/#/` | start | entrances, 3 link crystals, bench ("say hi") |
-| About | `/#/about` | ↑ at the tablet archway | one tablet per bio paragraph; ↑ reads it |
-| Projects | `/#/projects` | ↑ at the gate | one shrine per project; ↑ shows blurb + live / source links |
-| Blog | `/#/blog` | ↓ on the lift | one tablet per post from `site/blog/posts.json`; ↑ opens the post page. No posts: an engraving says "no posts yet" |
-
-- Leave a room by walking out its left edge or pressing esc. Browser back and forward move between rooms.
-- A room is as wide as its contents need; the camera follows the character.
+- The only way out of a room is its passage. Walking into the left wall does nothing, and esc only
+  closes the text box. Browser back and forward still move between rooms.
+- A room is as wide as its contents need; the camera follows the character. New projects or posts
+  add things to their room with no game code change.
 - `build-blog.js` also writes `site/blog/posts.json` (`[{title, date, url}]`).
 
 ## Animation list
-Walk cycle (4 frames) with cloak sway, jump/land squash, dust puffs on land and turn, idle
-breathing, nail-strike arc with a short screen shake and hit-stop, blinking fireflies, butterflies, two mist
+Walk cycle (4 frames) with arm swing, a 2-frame climb seen from behind, jump/land squash, dust puffs on land and turn, idle
+breathing, strike arc with a short screen shake and hit-stop, blinking fireflies, butterflies, two mist
 layers at different parallax speeds, petals and leaves drifting down from the canopy, flickering lanterns that swing,
-glowing tablet pulse, crystal shard particles, lift descent + fade, gate grind open, bench sit +
+glowing signpost pulse, crystal shard particles; each passage animates both ways (door swings open
+and the character steps through, gate bars rise, lift sinks or rises, ladder climb); bench sit +
 light pulse, panel fade-in with typewriter text, a faint pulsing glyph above the thing you are near.
 
 ## Layout and controls

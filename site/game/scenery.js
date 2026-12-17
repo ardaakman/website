@@ -12,6 +12,10 @@ export function seeded(seedText) {
 
 const C = {
   sky: ['#0f2f2e', '#123733', '#153f37', '#19483b', '#1d5240'],
+  skyHigh: ['#2f6f6a', '#3a7d72', '#468b78', '#549a7e', '#63a884'],
+  plank: '#a8703f',
+  plankDark: '#6e4527',
+  plankLight: '#d39a5c',
   far: '#1d5546',
   farHi: '#246251',
   mid: '#22674c',
@@ -73,8 +77,31 @@ export function archMap() {
   return rows;
 }
 
+// Door in a tree stump (30 x 40): bark around a round-topped opening. The door leaf is drawn by
+// the game on top of the opening, so it can swing.
+export const DOOR_OPENING = { x: 6, w: 18, top: 9, cy: 18, r: 9 };
+export function doorMap() {
+  const rows = [];
+  for (let y = 0; y < 40; y++) {
+    let row = '';
+    for (let x = 0; x < 30; x++) {
+      const cx = x - 14.5;
+      const outer = y < 15 ? Math.hypot(cx, y - 15) <= 14.5 : Math.abs(cx) <= 14.5;
+      const hole = y < DOOR_OPENING.cy ? Math.hypot(cx, y - DOOR_OPENING.cy) <= DOOR_OPENING.r : Math.abs(cx) <= DOOR_OPENING.r;
+      if (!outer) row += '.';
+      else if (hole) row += 'k';
+      else if (y < 4 || (y < 9 && (x * 5 + y * 3) % 4 === 0)) row += (x * 7 + y) % 6 === 0 ? 'f' : (x + y) % 2 ? 'v' : 'V';
+      else if (hole === false && (y < DOOR_OPENING.cy ? Math.hypot(cx, y - DOOR_OPENING.cy) <= DOOR_OPENING.r + 1 : Math.abs(cx) <= DOOR_OPENING.r + 1)) row += 'Q';
+      else row += x % 4 === 0 ? 'Q' : x % 4 === 2 ? 'N' : 'M';
+    }
+    rows.push(row);
+  }
+  rows[39] = [...rows[39]].map((ch, x) => (ch !== '.' && ch !== 'k' && x % 2 ? 'V' : ch)).join('');
+  return rows;
+}
+
 // Back walls, canopy and floor. `gaps` are x ranges where the floor opens (the lift shaft).
-export function addCave(k, { width, seed, gaps = [] }) {
+export function addCave(k, { width, seed, gaps = [], treetop = false }) {
   const rnd = seeded(seed);
   const col = (h) => k.Color.fromHex(h);
   const inGap = (x) => gaps.some(([a, b]) => x >= a && x < b);
@@ -114,8 +141,9 @@ export function addCave(k, { width, seed, gaps = [] }) {
     draw() {
       const t = k.time();
       const camX = k.getCamPos().x - 160;
-      const band = Math.ceil(H / C.sky.length);
-      C.sky.forEach((c, i) => k.drawRect({ pos: k.vec2(camX - 10, i * band), width: 340, height: band + 1, color: col(c) }));
+      const sky = treetop ? C.skyHigh : C.sky;
+      const band = Math.ceil(H / sky.length);
+      sky.forEach((c, i) => k.drawRect({ pos: k.vec2(camX - 10, i * band), width: 340, height: band + 1, color: col(c) }));
       for (const b of beams) {
         const x = b.x + camX * 0.7;
         const o = 0.05 + 0.025 * Math.sin(t * 0.6 + b.phase);
@@ -163,20 +191,29 @@ export function addCave(k, { width, seed, gaps = [] }) {
       // Soil and grass, with openings for the gaps.
       for (let x = -10; x < width + 10; x++) {
         if (inGap(x)) continue;
+        if (treetop) {
+          // A plank walkway on a thick branch.
+          k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: H - GROUND_Y, color: col(C.canopy) });
+          k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: 5, color: col(x % 11 === 0 ? C.plankDark : C.plank) });
+          k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: 1, color: col(C.plankLight) });
+          k.drawRect({ pos: k.vec2(x, GROUND_Y + 5), width: 1, height: 1, color: col(C.plankDark) });
+          k.drawRect({ pos: k.vec2(x, GROUND_Y + 9), width: 1, height: 8, color: col(x % 7 < 4 ? C.plankDark : '#5a3a22') });
+          continue;
+        }
         k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: H - GROUND_Y, color: col(x % 9 < 5 ? C.soil : C.soil2) });
         k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: 2, color: col(C.grass) });
         k.drawRect({ pos: k.vec2(x, GROUND_Y + 2), width: 1, height: (x * 7) % 3 === 0 ? 2 : 1, color: col(C.grass2) });
       }
-      for (const p of pebbles) {
+      if (!treetop) for (const p of pebbles) {
         if (!inGap(p.x)) k.drawRect({ pos: k.vec2(p.x, p.y), width: 1, height: 1, color: col(C.pebble) });
       }
-      for (const tf of tufts) {
+      if (!treetop) for (const tf of tufts) {
         if (inGap(tf.x)) continue;
         const lean = Math.round(Math.sin(t * 1.4 + tf.phase) * 0.7);
         k.drawRect({ pos: k.vec2(tf.x, GROUND_Y - tf.h), width: 1, height: tf.h, color: col(C.grass2) });
         k.drawRect({ pos: k.vec2(tf.x + lean, GROUND_Y - tf.h - 1), width: 1, height: 1, color: col(C.grass) });
       }
-      for (const m of mushrooms) {
+      if (!treetop) for (const m of mushrooms) {
         if (inGap(m.x)) continue;
         const h = m.big ? 5 : 3;
         k.drawCircle({ pos: k.vec2(m.x + 1, GROUND_Y - h), radius: 8, color: col(C.mushCap), opacity: 0.08 + 0.04 * Math.sin(t * 2 + m.x) });
@@ -184,7 +221,7 @@ export function addCave(k, { width, seed, gaps = [] }) {
         k.drawRect({ pos: k.vec2(m.x - (m.big ? 2 : 1), GROUND_Y - h - 2), width: m.big ? 6 : 4, height: 2, color: col(C.mushCap) });
         k.drawRect({ pos: k.vec2(m.x - (m.big ? 1 : 0), GROUND_Y - h - 3), width: m.big ? 4 : 2, height: 1, color: col(C.mushCap) });
       }
-      for (const f of flowers) {
+      if (!treetop) for (const f of flowers) {
         if (inGap(f.x)) continue;
         const bob = Math.round(Math.sin(t * 1.6 + f.phase) * 0.6);
         k.drawRect({ pos: k.vec2(f.x, GROUND_Y - f.h), width: 1, height: f.h, color: col(C.grass2) });

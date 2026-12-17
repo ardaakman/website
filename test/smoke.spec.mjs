@@ -40,12 +40,56 @@ test('arrow keys move the character', async ({ page }) => {
   expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
 });
 
-test('tablet leads to the about room, whose first stone holds the bio', async ({ page }) => {
+async function openRoom(page, room) {
+  await page.goto(`/#/${room}`);
+  await page.waitForFunction((r) => window.__game?.ready === true && window.__game.room === r, room);
+}
+const exitOf = (page) => page.evaluate(() => window.__game.things.find((t) => t.to === 'hub'));
+const thing = (page, to) => page.evaluate((r) => window.__game.things.find((t) => t.to === r), to);
+
+// Go through a hub entrance, check the room's way out is the same kind, take it back,
+// and check the player comes out at the entrance they used.
+async function roundTrip(page, room, enterKey, leaveKey) {
   await gameReady(page);
-  await walkTo(page, 48);
-  await page.keyboard.press('ArrowUp');
-  await page.waitForFunction(() => location.hash === '#/about' && window.__game.room === 'about');
-  await page.waitForFunction(() => window.__game.ready === true);
+  const entrance = await thing(page, room);
+  await walkTo(page, entrance.x + entrance.w / 2);
+  await page.keyboard.press(enterKey);
+  await page.waitForFunction((r) => location.hash === `#/${r}` && window.__game.room === r && window.__game.ready, room);
+  await page.waitForFunction(() => window.__game.moving === false);
+  const exit = await exitOf(page);
+  expect(exit.kind).toBe(entrance.kind);
+  await walkTo(page, exit.x + exit.w / 2);
+  await page.keyboard.press(leaveKey);
+  await page.waitForFunction(() => window.__game.room === 'hub' && window.__game.ready);
+  await page.waitForFunction(() => window.__game.moving === false);
+  const x = await page.evaluate(() => window.__game.player.x);
+  expect(x).toBeGreaterThan(entrance.x - 4);
+  expect(x).toBeLessThan(entrance.x + entrance.w + 20);
+}
+
+test('door to the about room and back through the same door', async ({ page }) => {
+  await roundTrip(page, 'about', 'ArrowUp', 'ArrowUp');
+});
+
+test('gate to the projects room and back through the same gate', async ({ page }) => {
+  await roundTrip(page, 'projects', 'ArrowUp', 'ArrowUp');
+  await openRoom(page, 'projects');
+  expect(await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'shrine').length)).toBe(1);
+});
+
+test('lift down to the blog room and back up on the same lift', async ({ page }) => {
+  await roundTrip(page, 'blog', 'ArrowDown', 'ArrowUp');
+  await openRoom(page, 'blog');
+  expect(await page.evaluate(() => window.__game.things.map((t) => t.kind))).toContain('engraving');
+});
+
+test('ladder up to the socials room and back down the same ladder', async ({ page }) => {
+  await roundTrip(page, 'socials', 'ArrowUp', 'ArrowDown');
+});
+
+test('the about room: the first sign holds the bio; esc closes it and stays in the room', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
   const stoneX = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').x + 8);
   await walkTo(page, stoneX);
   await page.keyboard.press('ArrowUp');
@@ -59,21 +103,28 @@ test('tablet leads to the about room, whose first stone holds the bio', async ({
   expect(await page.evaluate(() => window.__game.player.x)).toBe(x);
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toBeHidden();
-  await page.goBack();
-  await page.waitForFunction(() => window.__game.room === 'hub');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__game.room)).toBe('about');
 });
 
-test('gate leads to the projects room with one shrine per project', async ({ page }) => {
-  await gameReady(page);
-  await walkTo(page, 222);
-  await page.keyboard.press('ArrowUp');
-  await page.waitForFunction(() => window.__game.room === 'projects' && window.__game.ready);
-  expect(await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'shrine').length)).toBe(1);
+test('walking off the left end of a room does not leave it', async ({ page }) => {
+  await openRoom(page, 'projects');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__game.room)).toBe('projects');
 });
 
-test('striking a crystal opens its link once', async ({ page, context }) => {
+test('the hub has no link crystals; striking one in the socials room opens its link once', async ({ page, context }) => {
   await gameReady(page);
-  await walkTo(page, 86);
+  expect(await page.evaluate(() => window.__game.things.some((t) => t.kind === 'crystal'))).toBe(false);
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const cx = await page.evaluate(() => { const c = window.__game.things.find((t) => t.link === 'github'); return c.x + 2; });
+  await walkTo(page, cx);
   const popups = [];
   context.on('page', (p) => popups.push(p));
   await page.keyboard.down('Space');
@@ -85,14 +136,6 @@ test('striking a crystal opens its link once', async ({ page, context }) => {
   expect(popups.length).toBe(1);
   await popups[0].waitForLoadState('commit').catch(() => {});
   expect(popups[0].url()).toContain('github.com/ardaakman');
-});
-
-test('lift descends to the blog room', async ({ page }) => {
-  await gameReady(page);
-  await walkTo(page, 172);
-  await page.keyboard.press('ArrowDown');
-  await page.waitForFunction(() => window.__game.room === 'blog' && window.__game.ready);
-  expect(await page.evaluate(() => window.__game.things.map((t) => t.kind))).toContain('engraving');
 });
 
 test('simple mode toggle goes to the simple page and remembers it', async ({ page }) => {

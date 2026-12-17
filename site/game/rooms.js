@@ -1,5 +1,7 @@
 // Rooms: each has its own hash address and is laid out from site data.
-export const ROOMS = ['hub', 'about', 'projects', 'blog'];
+import { PASSAGES, GROUND_Y } from './world.js';
+
+export const ROOMS = ['hub', 'about', 'projects', 'blog', 'socials'];
 
 export function parseRoute(hash) {
   const name = (hash || '').replace(/^#\/?/, '').replace(/\/$/, '');
@@ -14,10 +16,28 @@ const KIND = { about: 'stone', projects: 'shrine', blog: 'stele' };
 const SPACING = 72;
 const START_X = 64;
 
+// The way back to the hub, at the left end of the room. Same kind as the hub entrance.
+function exitFor(room) {
+  const kind = PASSAGES[room];
+  const base = { id: `${room}-exit`, kind, to: 'hub' };
+  if (kind === 'lift') return { ...base, x: 8, y: GROUND_Y, w: 30, h: 6 };
+  if (kind === 'ladder') return { ...base, x: 16, y: GROUND_Y - 8, w: 14, h: 8 };
+  if (kind === 'door') return { ...base, x: 6, y: GROUND_Y - 40, w: 30, h: 40 };
+  return { ...base, x: 6, y: GROUND_Y - 38, w: 30, h: 38 };
+}
+
 // width = max(320, 64 + 72 per item). Things stand on the ground, spaced 72 px.
+// The socials room hangs one crystal per link from the canopy, with the bench beside them.
 export function roomLayout(room, items) {
+  const exit = exitFor(room);
+  if (room === 'socials') {
+    const crystals = items.map((l, i) => ({
+      id: `crystal-${l.id}`, kind: 'crystal', link: l.id, x: 96 + i * 26, y: i % 2 ? 82 : 86, w: 10, h: 18,
+    }));
+    return { width: 320, things: [exit, ...crystals, { id: 'bench', kind: 'bench', x: 236, y: GROUND_Y - 10, w: 30, h: 10 }] };
+  }
   if (!items.length) {
-    return { width: 320, things: [{ id: `${room}-empty`, kind: 'engraving', x: 132, y: 112, w: 56, h: 36, item: null }] };
+    return { width: 320, things: [exit, { id: `${room}-empty`, kind: 'engraving', x: 132, y: 112, w: 56, h: 36, item: null }] };
   }
   const width = Math.max(320, START_X + SPACING * items.length);
   const offset = width === 320 ? (320 - SPACING * items.length) / 2 + 12 : START_X;
@@ -25,10 +45,10 @@ export function roomLayout(room, items) {
     id: `${room}-${i}`,
     kind: KIND[room],
     x: Math.round(offset + SPACING * i),
-    y: 148 - 30,
+    y: GROUND_Y - 30,
     w: 24,
     h: 30,
     item,
   }));
-  return { width, things };
+  return { width, things: [exit, ...things] };
 }

@@ -6,31 +6,31 @@ export const GROUND_Y = 148;
 export const CEILING_Y = 34;
 export const SPAWN = { x: 14, y: GROUND_Y - 16 };
 
+// Each room is entered and left through the same kind of passage.
+export const PASSAGES = { about: 'door', socials: 'ladder', blog: 'lift', projects: 'gate' };
+// The key that takes you through a passage: into a room from the hub, and back out to the hub.
+const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', ladder: 'up' };
+const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', ladder: 'down' };
+
 export const THINGS = [
-  { id: 'tablet', kind: 'tablet', x: 40, y: GROUND_Y - 28, w: 22, h: 28 },
-  { id: 'crystal-github', kind: 'crystal', link: 'github', x: 84, y: 86, w: 10, h: 18 },
-  { id: 'crystal-linkedin', kind: 'crystal', link: 'linkedin', x: 106, y: 82, w: 10, h: 18 },
-  { id: 'crystal-twitter', kind: 'crystal', link: 'twitter', x: 128, y: 86, w: 10, h: 18 },
-  { id: 'lift', kind: 'lift', x: 160, y: GROUND_Y, w: 30, h: 6 },
-  { id: 'gate', kind: 'gate', x: 214, y: GROUND_Y - 38, w: 30, h: 38 },
-  { id: 'bench', kind: 'bench', x: 270, y: GROUND_Y - 10, w: 30, h: 10 },
+  { id: 'door-about', kind: 'door', to: 'about', x: 36, y: GROUND_Y - 40, w: 30, h: 40 },
+  { id: 'ladder-socials', kind: 'ladder', to: 'socials', x: 104, y: CEILING_Y - 8, w: 14, h: GROUND_Y - CEILING_Y + 8 },
+  { id: 'lift-blog', kind: 'lift', to: 'blog', x: 160, y: GROUND_Y, w: 30, h: 6 },
+  { id: 'gate-projects', kind: 'gate', to: 'projects', x: 232, y: GROUND_Y - 38, w: 30, h: 38 },
 ];
 
 const RULES = {
-  tablet: { up: 'about' },
   crystal: { strike: 'link' },
-  lift: { down: 'blog' },
-  gate: { up: 'projects' },
   bench: { up: 'hello' },
-  // Room things.
   stone: { up: 'read' },
   shrine: { up: 'project' },
   stele: { up: 'post' },
-  door: { up: 'leave' },
 };
 
-export function triggerFor(kind, event) {
-  return RULES[kind]?.[event] ?? null;
+// A passage (a thing with `to`) answers 'travel'; everything else follows RULES.
+export function triggerFor(thing, event) {
+  if (thing.to) return (thing.to === 'hub' ? LEAVE_KEY : ENTER_KEY)[thing.kind] === event ? 'travel' : null;
+  return RULES[thing.kind]?.[event] ?? null;
 }
 
 // Returns a function that lets each key through at most once per cooldown.
