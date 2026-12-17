@@ -145,8 +145,16 @@ test('simple mode toggle goes to the simple page and remembers it', async ({ pag
   expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('simple');
   await page.goto('/');
   await page.waitForURL('**/simple.html');
-  await page.click('#mode-toggle');
+  // The way back is a "fun mode" button in the top right corner, like "simple mode" on the game.
+  const toggle = page.locator('#mode-toggle');
+  await expect(toggle).toHaveText('fun mode');
+  const box = await toggle.boundingBox();
+  const vw = page.viewportSize().width;
+  expect(box.y).toBeLessThan(40);
+  expect(vw - (box.x + box.width)).toBeLessThan(40);
+  await toggle.click();
   await page.waitForFunction(() => window.__game?.ready === true);
+  expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('game');
 });
 
 test('the canvas keeps a whole-number scale on resize', async ({ page }) => {
@@ -161,9 +169,10 @@ test('the canvas keeps a whole-number scale on resize', async ({ page }) => {
 
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test('starts in simple mode', async ({ page }) => {
+  test('starts in simple mode, with no fun mode button since the game needs a keyboard', async ({ page }) => {
     await page.goto('/');
     await page.waitForURL('**/simple.html');
+    await expect(page.locator('#mode-toggle')).toBeHidden();
   });
 });
 

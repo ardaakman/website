@@ -72,7 +72,7 @@ light pulse, panel fade-in with typewriter text, a faint pulsing glyph above the
 
 ## Files
 - `site/index.html` — the game page (loads `site/game.js`, `site/vendor/kaplay.mjs`).
-- `site/simple.html` — the current homepage, unchanged except for a toggle back to the game.
+- `site/simple.html` — the current homepage, unchanged except for a "fun mode" button in the top right that goes back to the game (hidden on touch and narrow screens).
 - All sprites are drawn in code from small text pixel maps. No image files.
 
 ## Left to the builder
