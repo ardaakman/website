@@ -745,7 +745,7 @@ async function boot() {
       if (t.kind === 'chest') return objs[t.id].open ? '↑ read the note' : '↑ open';
       if (t.kind === 'sign') return t.text;
       if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
-      if (t.kind === 'crystal') return `x  ${t.link}`;
+      if (t.kind === 'crystal') return `jump + x  ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
       if (t.kind === 'shrine') return `↑ ${t.item.name}`;
       if (t.kind === 'stele') return `↑ ${t.item.title}`;
@@ -760,6 +760,7 @@ async function boot() {
       if (t.kind === 'moth') return GROUND_Y - 42;
       if (t.kind === 'boat') return t.y - 36;
       if (t.kind === 'chest') return GROUND_Y - 22;
+      if (t.kind === 'sign') return t.y - (found() ? 12 : 4); // above the souvenir flag
       if (t.kind === 'bench' && t.hammock) return GROUND_Y - 26;
       if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
@@ -799,8 +800,10 @@ async function boot() {
         ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8));
         k.wait(0.25, () => ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8), '#ff8fb8'));
         show({
-          title: 'rest',
-          html: `<p>${content.hello.text}</p><p class="links"><a href="${content.hello.url}" target="_blank" rel="noopener">${content.hello.label} ↗</a></p>`,
+          ...(t.hammock ? { title: 'nap', html: `<p>${content.hammock.text}</p>` } : {
+            title: 'rest',
+            html: `<p>${content.hello.text}</p><p class="links"><a href="${content.hello.url}" target="_blank" rel="noopener">${content.hello.label} ↗</a></p>`,
+          }),
         });
       } else if (action === 'project') {
         const p = t.item;
@@ -818,6 +821,10 @@ async function boot() {
         });
         if (!first) { note(); return; }
         state.transitioning = true;
+        // Step to the chest's left side, so the lid and the confetti are not hidden behind you.
+        player.pos = k.vec2(t.x - 8, player.pos.y);
+        facing = 1;
+        vx = 0;
         k.tween(0, 1, 0.5, (v) => { o.open = v; }, k.easings.easeOutBack);
         const at = k.vec2(t.x + t.w / 2, GROUND_Y - 14);
         k.wait(0.25, () => {
@@ -961,6 +968,15 @@ async function boot() {
 
       // Hint text above the nearest thing.
       const t = !state.transitioning && !state.panelOpen ? near() : null;
+      if (t) hintFor.last = t;
+      // While fading out, the hint keeps following its thing, so a pan does not leave it behind.
+      const ht = t ?? hintFor.last;
+      if (ht && !t && objs[ht.id]) {
+        const rect = canvas.getBoundingClientRect();
+        const stage = canvas.parentElement.getBoundingClientRect();
+        const hx = ht.kind === 'moth' ? objs[ht.id].home.x : ht.x + ht.w / 2;
+        hint.style.left = `${rect.left - stage.left + (hx - (camX - W / 2)) * scale}px`;
+      }
       if (t) {
         const rect = canvas.getBoundingClientRect();
         const stage = canvas.parentElement.getBoundingClientRect();
@@ -977,7 +993,7 @@ async function boot() {
       }
 
       // The first-visit tip floats over the traveller's head until it is done.
-      if (tip === 'walk' && room === 'hub' && !state.transitioning) {
+      if (tip === 'walk' && !state.transitioning) {
         tipFrom ??= player.pos.x;
         if (Math.abs(player.pos.x - tipFrom) > 24) tip = 'jump';
       }

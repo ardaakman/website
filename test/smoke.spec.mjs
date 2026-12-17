@@ -604,3 +604,30 @@ test('the island chest stays open once found', async ({ page }) => {
   await walkTo(page, chest.x + chest.w / 2);
   await expect(page.locator('#hint')).toContainText('read the note');
 });
+
+test('walking and jumping anywhere counts: no walk tip in the hub afterwards', async ({ page }) => {
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  await walkTo(page, 200);
+  await page.keyboard.down('Space'); await page.waitForTimeout(300); await page.keyboard.up('Space');
+  await page.waitForTimeout(600);
+  await page.goto('/#/');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'hub' && window.__game.moving === false);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#tip')).toBeHidden();
+});
+
+test('the crystal hint says to jump, and the hammock has its own words', async ({ page }) => {
+  await openRoom(page, 'socials');
+  await roomReady(page, 'socials');
+  const c = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'crystal'));
+  await walkTo(page, c.x + c.w / 2);
+  await expect(page.locator('#hint')).toContainText('jump');
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  const h = await page.evaluate(() => window.__game.things.find((t) => t.hammock));
+  await walkTo(page, h.x + h.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#panel')).not.toContainText('Rest a while');
+});

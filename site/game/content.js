@@ -25,6 +25,10 @@ export const content = {
     label: 'tell me on Twitter',
     url: 'https://x.com/arda_akmann',
   },
+  // The island's hammock.
+  hammock: {
+    text: 'A hammock at sunset. Nothing to do here but listen to the waves. Stay as long as you like.',
+  },
   hello: {
     text: 'Rest a while. If you want to chat, or have good learning sources in robotics, send me a message.',
     label: 'DM me on Twitter',
