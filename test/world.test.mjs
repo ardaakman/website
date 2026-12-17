@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THINGS, PASSAGES, triggerFor, createGate, canMove, overlaps, GROUND_Y, W, H } from '../site/game/world.js';
+import { THINGS, PASSAGES, triggerFor, createGate, canMove, overlaps, strikeBox, GROUND_Y, W, H } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
 test('each thing answers only its own action', () => {
@@ -75,4 +75,15 @@ test('overlaps is true only when two boxes share area', () => {
   assert.equal(overlaps(a, { x: 10, y: 0, w: 5, h: 5 }), false);
   assert.equal(overlaps(a, { x: -5, y: 9, w: 6, h: 6 }), true);
   assert.equal(overlaps(a, { x: 0, y: 11, w: 10, h: 10 }), false);
+});
+
+test('a strike reaches bugs on the ground from the ground and from a low jump', () => {
+  const bug = { x: 106, y: GROUND_Y - 6, w: 8, h: 6 };
+  assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y }, 1, true), bug), true);
+  assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y - 14 }, 1, false), bug), true);
+  assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y }, -1, true), bug), false, 'facing away');
+  // Crystals hang above: a jump strike reaches them, a ground strike does not.
+  const crystal = { x: 104, y: 86, w: 10, h: 18 };
+  assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y }, 1, true), crystal), false);
+  assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y - 30 }, 1, false), crystal), true);
 });

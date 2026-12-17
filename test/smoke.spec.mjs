@@ -4,7 +4,7 @@ const GUIDE = '← → move · space jump · x strike · ↑ read / enter · ↓
 
 async function gameReady(page) {
   await page.goto('/');
-  await page.waitForFunction(() => window.__game?.ready === true);
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.moving === false);
 }
 
 // Hold an arrow until the player's x passes the target, then let go.
@@ -305,6 +305,149 @@ test('held keys are let go when the window loses focus', async ({ page }) => {
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__game.player.x)).toBe(x);
   await page.keyboard.up('ArrowRight');
+});
+
+test('frames that land exactly on the physics step boundary do not crash the engine', async ({ page }) => {
+  test.setTimeout(60000);
+  // Kaplay 3001.0.19 reads a cleared position when a frame leaves exactly one fixed step (20 ms)
+  // over. Frames exactly 40 ms apart do that. Kaplay catches the error and shows its own error
+  // screen, so watch the console and check the game still moves.
+  // The page drives the frames and mirrors the engine's clock. When asked to, it picks the next
+  // frame's time so that the engine's rest time lands on that exact spot.
+  await page.addInitScript(() => {
+    const FIXED = 1 / 50;
+    let t = 0, P = 0, real = 0;
+    const steps = (p) => { let rest = 0, last = null; while (p > FIXED) { p -= FIXED; if (p < FIXED) rest = p; last = rest; } return [p, last]; };
+    window.__traps = 0;
+    window.__frames = 0;
+    window.__trap = false;
+    // Like a real browser, every callback asked for in a frame runs in that one frame with one
+    // time (Playwright's waits use frames too, so this keeps the copy of the clock exact).
+    let queue = [];
+    window.requestAnimationFrame = (cb) => {
+      queue.push(cb);
+      if (queue.length === 1) setTimeout(frame, 4);
+      return queue.length;
+    };
+    const frame = () => {
+      let next = t + 1000 / 60;
+      if (window.__trap) {
+        // Exact hits are float coincidences: try a few step counts, nudged by float ulps, and on
+        // a miss take an uneven frame so the leftover time changes before the next try.
+        next = t + 7 + (window.__frames++ % 13) * 0.731;
+        search: for (let n = 1; n <= 3; n++) {
+          const aim = (real + (n * FIXED - P)) * 1000;
+          const ulp = aim * 2 ** -52;
+          for (let k = -64; k <= 64; k++) {
+            const cand = aim + k * ulp;
+            if (cand <= t + 5) continue;
+            if (steps(P + Math.min(cand / 1000 - real, 0.25))[1] === 0) { next = cand; window.__traps++; break search; }
+          }
+        }
+      }
+      t = next;
+      const ze = Math.min(t / 1000 - real, 0.25);
+      real = t / 1000;
+      [P] = steps(P + ze);
+      const run = queue;
+      queue = [];
+      for (const cb of run) cb(t);
+    };
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.moving === false, null, { timeout: 20000 });
+  await page.evaluate(() => { window.__trap = true; });
+  await page.waitForFunction(() => window.__traps >= 3, null, { timeout: 40000 });
+  await page.evaluate(() => { window.__trap = false; });
+  const x0 = await page.evaluate(() => window.__game.player.x);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('ArrowRight');
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 10);
+});
+
+test('the whole character stays on screen at both ends of a room', async ({ page }) => {
+  await gameReady(page);
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('ArrowLeft');
+  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThanOrEqual(7);
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(5000);
+  await page.keyboard.up('ArrowRight');
+  const [x, w] = await page.evaluate(() => [window.__game.player.x, window.__game.width]);
+  expect(x).toBeLessThanOrEqual(w - 7);
+});
+
+test('nothing moves under the loading screen', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__game?.built === true);
+  const done = () => page.evaluate(() => document.getElementById('loading').classList.contains('done'));
+  if (await done()) test.skip(true, 'loaded too slowly to observe');
+  await page.keyboard.down('ArrowRight');
+  // Watch every frame while the loading screen is up.
+  await page.waitForFunction(() => window.__game.player.x > 0); // the first frame places the traveller
+  const moved = await page.evaluate(() => new Promise((res) => {
+    const x0 = window.__game.player.x;
+    let last = x0;
+    const tick = () => {
+      if (document.getElementById('loading').classList.contains('done')) return res(last - x0);
+      last = window.__game.player.x;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }));
+  await page.keyboard.up('ArrowRight');
+  expect(moved).toBe(0);
+});
+
+test('sitting on the bench shows how to get up, and the socials hint sits over the moth', async ({ page }) => {
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(700); // to the railing at the walkway edge
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => window.__game.hint !== null);
+  const [mothX, hintX] = await page.evaluate(() => [window.__game.moth.home.x, window.__game.hint.x]);
+  expect(Math.abs(mothX - hintX)).toBeLessThanOrEqual(2);
+  const bench = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'bench'));
+  await walkTo(page, bench.x + bench.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#hint')).toHaveText('← → get up');
+  // ...placed above the bench, clear of the sitting traveller's head.
+  const [hintTop, headTop] = await page.evaluate(() => {
+    const c = document.getElementById('game').getBoundingClientRect();
+    const scale = c.width / 320;
+    return [document.getElementById('hint').getBoundingClientRect().bottom, c.top + (window.__game.player.y - 14) * scale];
+  });
+  expect(hintTop).toBeLessThanOrEqual(headTop);
+});
+
+test('simple mode replaces the game in history, and a room address survives the round trip', async ({ page }) => {
+  await gameReady(page);
+  const len = await page.evaluate(() => history.length);
+  await page.click('#mode-toggle');
+  await page.waitForURL('**/simple.html');
+  expect(await page.evaluate(() => history.length)).toBe(len);
+  await page.goto('/#/about');
+  await page.waitForURL('**/simple.html#/about');
+  await page.click('#mode-toggle');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'about');
+});
+
+test('an unknown room address is corrected to the hub address', async ({ page }) => {
+  await page.goto('/#/nope');
+  await page.waitForFunction(() => window.__game?.ready === true);
+  expect(await page.evaluate(() => location.hash)).toBe('#/');
 });
 
 test('a failed game load falls back to the simple page', async ({ page }) => {

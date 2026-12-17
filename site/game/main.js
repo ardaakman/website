@@ -15,15 +15,21 @@ function loadStep(value) {
   if (fill) fill.style.width = `${Math.min(100, Math.round((loaded / LOAD_STEPS) * 10) * 10)}%`;
   return value;
 }
+// Starts the fade-out once; resolves when the fade starts, so play can wait until the game shows.
+let loadingGone = null;
 function hideLoading() {
   gameShown = true;
   const el = document.getElementById('loading');
-  if (!el || el.classList.contains('done')) return;
-  const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
-  setTimeout(() => {
-    el.classList.add('done');
-    setTimeout(() => { el.hidden = true; }, 500);
-  }, left);
+  if (!el) return Promise.resolve();
+  loadingGone ??= new Promise((res) => {
+    const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
+    setTimeout(() => {
+      el.classList.add('done');
+      setTimeout(() => { el.hidden = true; }, 500);
+      res();
+    }, left);
+  });
+  return loadingGone;
 }
 
 const mode = initialMode({
@@ -34,14 +40,16 @@ const mode = initialMode({
 });
 
 if (mode === 'simple') {
-  location.replace('/simple.html');
+  location.replace(`/simple.html${location.hash}`);
 } else {
   // Show the page (with the loading screen on top) right away.
   document.body.classList.add('ready');
   // The simple mode button works even while the game is still loading.
-  document.getElementById('mode-toggle').addEventListener('click', () => {
+  // Replace, not push: the two modes are one page, so Back leaves the site instead of bouncing.
+  document.getElementById('mode-toggle').addEventListener('click', (e) => {
+    e.preventDefault();
     localStorage.setItem('mode', 'simple');
-    location.href = '/simple.html';
+    location.replace(`/simple.html${location.hash}`);
   });
   // If any part of the game fails to load, or loading takes too long, show the simple page
   // instead of a blank page or an endless loading screen.
@@ -66,7 +74,8 @@ async function boot() {
   ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
-  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps } = world;
+  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
+  const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
   const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE } = rooms;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
@@ -139,8 +148,17 @@ async function boot() {
   // old scene (a passage animation, a fade to a post) see they are stale and do nothing.
   let sceneToken = 0;
 
-  async function route() {
+  // An address that names no room shows the hub, so say so in the address bar too.
+  function tidyHash() {
     const room = parseRoute(location.hash);
+    if (location.hash !== hashFor(room) && !(room === 'hub' && location.hash === '')) {
+      history.replaceState(null, '', hashFor(room));
+    }
+    return room;
+  }
+
+  async function route() {
+    const room = tidyHash();
     if (room === G.room && G.ready) return;
     sceneToken += 1;
     G.ready = false;
@@ -198,8 +216,10 @@ async function boot() {
         },
       }]);
     }
-    solid(-12, 0, 12, H);
-    solid(width, 0, 12, H);
+    G.width = width;
+    // Walls stand a few pixels inside the room, so the whole character stays on screen.
+    solid(-12 + EDGE, 0, 12, H);
+    solid(width - EDGE, 0, 12, H);
     solid(-20, CEILING_Y - 22, width + 40, 12);
 
     // ---------- things: drawing and per-thing objects ----------
@@ -565,7 +585,7 @@ async function boot() {
       if (t.kind === 'shrine') return `↑ ${t.item.name}`;
       if (t.kind === 'stele') return `↑ ${t.item.title}`;
       if (t.kind === 'engraving') return 'nothing written here yet';
-      if (t.kind === 'bench') return '↑ rest';
+      if (t.kind === 'bench') return sitting ? '← → get up' : '↑ rest';
       return '';
     };
     const hintTop = (t) => {
@@ -573,6 +593,7 @@ async function boot() {
       if (t.kind === 'engraving') return t.y - 12;
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
+      if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
     };
 
@@ -634,8 +655,7 @@ async function boot() {
       ]);
       s.onUpdate(() => { s.pos = player.pos.add(facing * 3, -9); });
       // Hit box in front of the character, from a little above the head down to the ground.
-      const x0 = facing > 0 ? player.pos.x - 4 : player.pos.x - 18;
-      const box = { x: x0, y: player.pos.y - 30, w: 22, h: 32 };
+      const box = strikeBox(player.pos, facing, player.isGrounded());
       for (const t of things) {
         if (t.kind !== 'crystal') continue;
         const o = objs[t.id];
@@ -733,12 +753,16 @@ async function boot() {
       if (t) {
         const rect = canvas.getBoundingClientRect();
         const stage = canvas.parentElement.getBoundingClientRect();
-        hint.style.left = `${rect.left - stage.left + (t.x + t.w / 2 - (camX - W / 2)) * scale}px`;
+        // Over the thing itself; the moth hovers out over the open air, off its exit box.
+        const hx = t.kind === 'moth' ? objs[t.id].home.x : t.x + t.w / 2;
+        hint.style.left = `${rect.left - stage.left + (hx - (camX - W / 2)) * scale}px`;
+        G.hint = { x: hx, text: hintFor(t) };
         hint.style.top = `${rect.top - stage.top + hintTop(t) * scale}px`;
         hint.textContent = hintFor(t);
         hint.classList.add('on');
       } else {
         hint.classList.remove('on');
+        G.hint = null;
       }
 
       G.player.x = player.pos.x;
@@ -746,7 +770,8 @@ async function boot() {
     });
 
     G.ready = true;
-    hideLoading();
+    G.built = true;
+    const shown = hideLoading();
     setFade(false);
     canvas.focus();
     const done = () => {
@@ -754,8 +779,12 @@ async function boot() {
       state.transitioning = false;
       G.moving = false;
     };
-    if (entry) arrive(entry).then(done);
-    else done();
+    // Nothing moves, and the arrival waits, until the loading screen starts to fade.
+    shown.then(() => {
+      if (!live()) return;
+      if (entry) arrive(entry).then(done);
+      else done();
+    });
   });
 
   // ---------- global keys and focus ----------
@@ -792,6 +821,6 @@ async function boot() {
   k.onLoad(() => {
     loadStep();
     G.room = null;
-    k.go('world', { room: parseRoute(location.hash) });
+    k.go('world', { room: tidyHash() });
   });
 }

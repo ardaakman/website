@@ -52,3 +52,10 @@ export function canMove({ panelOpen, transitioning }) {
 export function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
+
+// The area a strike reaches: in front of the traveller, from above the head to the feet. In the
+// air it also reaches down, so a strike while hopping still hits a bug on the ground.
+export function strikeBox(pos, facing, grounded) {
+  const x = facing > 0 ? pos.x - 4 : pos.x - 18;
+  return { x, y: pos.y - 30, w: 22, h: grounded ? 32 : 48 };
+}

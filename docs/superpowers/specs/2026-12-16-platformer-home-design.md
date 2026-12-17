@@ -20,7 +20,7 @@ This is not a game with levels. It is a playful layout of the same content.
 - No build step for the game. The site stays static HTML on Netlify.
 
 ## Approaches
-1. **Kaplay (picked).** A small 2D game library, 70 KB gzipped, vendored into `site/vendor/`.
+1. **Kaplay (picked).** A small 2D game library, 70 KB gzipped, vendored into `site/vendor/`. Two local patches: `antialias:!1` (crisp pixels), and a null guard in the body component's `update` (`u&&s&&`), because 3001.0.19 reads a cleared position when a frame leaves exactly one fixed step over and then shows its blue error screen. The browser test "frames that land exactly on the physics step boundary" pins the second patch.
    It gives sprite animation, tweens, platformer physics and particles. Arda allowed small
    dependencies and asked for more animation, and this is the cheapest path to it.
 2. Plain canvas with no dependency. Lighter, but all animation, tweening and collision is hand-written.

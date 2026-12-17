@@ -166,7 +166,7 @@
   </style>
 </head>
 <body>
-  <a class="mode-toggle" id="mode-toggle" href="/" onclick="localStorage.setItem('mode','game')">fun mode</a>
+  <a class="mode-toggle" id="mode-toggle" href="/" onclick="event.preventDefault(); localStorage.setItem('mode','game'); location.replace('/' + location.hash)">fun mode</a>
   <div class="container">
     <header>
       <a href="/" class="site-title">arda akman</a>
