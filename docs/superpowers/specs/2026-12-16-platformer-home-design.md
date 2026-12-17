@@ -83,3 +83,19 @@ light pulse, panel fade-in with typewriter text, a faint pulsing glyph above the
 
 ## Left to the builder
 Exact palette, sprite shapes, positions, and text box styling.
+
+## Round 6 (2026-12-17): game feel, the pond, the secret island
+
+Research brief (Celeste's public player code, Pittman's "Building a Better Jump", Keren's "Scroll Back", Thorson's "Celeste and Forgiveness", Team Cherry on secrets) drove these changes. Numbers live in `site/game/movement.js` and are unit tested.
+
+- **Jump:** height 40 px, 0.38 s to the top, so gravity 554 and launch speed 211. Falling uses 1.8× gravity, holding jump near the top uses 0.5×, top fall speed 240 px/s. Releasing jump early halves the rise (small hops).
+- **Forgiveness:** 0.1 s coyote time and a 0.1 s jump buffer. Up jumps when there is nothing to open, since many people press up to jump.
+- **Running:** 90 px/s, full speed in about 0.09 s, 0.65× control in the air, no skid.
+- **Camera:** wide rooms ease after the traveller (k 8/s) with a 28 px look-ahead, rounded to whole pixels. The hub holds two fixed views instead: the garden, and the pond. It pans right once you pass the signpost (x > 306), and back when you are well into the garden (x < 228). Arda asked for the screen to shift as you reach the end.
+- **Juice:** jump stretch (0.8, 1.2), landing squash, footfall dust. Screen shake is off under `prefers-reduced-motion`.
+- **Keys:** arrows or WASD; space, Z or K jump; X or J strike.
+- **First visit:** a tag over the traveller says "← → to walk", then "space to jump", then is gone for good (`localStorage.taught`).
+- **The pond:** the hub is 548 px wide. Past the projects gate, a signpost says "→ the pond". Then come grass, a jetty (420–460) and water with a sailboat (484–536). There is a 24 px gap, so walking off the end splashes in, and a running jump lands on the deck. The boat reaches the wall, so a jump cannot overshoot it. Falling in is harmless: a splash, and you are back on the jetty. Fish jump now and then.
+- **The island (`#/island`):** a secret room. Landing on the boat's deck sails you there, and the same boat brings you back to the jetty (same-passage rule). It has a sunset sky, a sea, a sandy shore, palms, crabs (the bug logic with a crab sprite), a hammock (rest) and a chest. Opening the chest throws confetti and shows a note. It also sets `localStorage.found-island`, after which the pond signpost carries the boat's red flag.
+- **Engine timing:** the arrival's `done()` writes the player's position before clearing `moving`, so readers never see the spawn point.
+- **Deferred:** optional sounds (muted by default), lily pads that dip, and a jump-skippable boat ride.

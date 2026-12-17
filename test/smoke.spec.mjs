@@ -376,14 +376,14 @@ test('the whole character stays on screen at both ends of a room', async ({ page
   await page.keyboard.down('ArrowLeft');
   await page.waitForTimeout(700);
   await page.keyboard.up('ArrowLeft');
-  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThanOrEqual(7);
+  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThanOrEqual(6); // the 12 px sprite's left edge is on screen
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(5000);
   await page.keyboard.up('ArrowRight');
   const [x, w] = await page.evaluate(() => [window.__game.player.x, window.__game.width]);
-  expect(x).toBeLessThanOrEqual(w - 7);
+  expect(x).toBeLessThanOrEqual(w - 6);
 });
 
 test('nothing moves under the loading screen', async ({ page }) => {
@@ -454,4 +454,102 @@ test('a failed game load falls back to the simple page', async ({ page }) => {
   await page.route('**/game/scenery.js', (r) => r.abort());
   await page.goto('/');
   await page.waitForURL('**/simple.html');
+});
+
+// ---------- the pond at the hub's right end, and the secret island ----------
+const roomReady = (page, r) => page.waitForFunction((room) => window.__game.room === room && window.__game.ready && window.__game.moving === false, r, { timeout: 15000 });
+
+// A running jump: hold the direction and jump.
+async function jumpAboard(page, dir) {
+  const key = dir > 0 ? 'ArrowRight' : 'ArrowLeft';
+  await page.keyboard.down(key);
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('Space');
+  await page.keyboard.up(key);
+}
+
+test('walking past the projects gate, a signpost points on, and the view scrolls right to the pond', async ({ page }) => {
+  await gameReady(page);
+  const sign = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'sign'));
+  await walkTo(page, sign.x + sign.w / 2);
+  await expect(page.locator('#hint')).toContainText('pond');
+  expect(await page.evaluate(() => window.__game.cam)).toBe(160);
+  const boat = await thing(page, 'island');
+  await walkTo(page, boat.x - 40);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__game.cam)).toBeGreaterThan(300);
+});
+
+test('secret: a jump from the jetty onto the boat sails to the island, and the boat brings you back', async ({ page }) => {
+  await gameReady(page);
+  const boat = await thing(page, 'island');
+  await walkTo(page, boat.x - 26);
+  await jumpAboard(page, 1);
+  await page.waitForFunction(() => location.hash === '#/island', null, { timeout: 8000 });
+  await roomReady(page, 'island');
+  const back = await page.evaluate(() => window.__game.things.find((t) => t.to === 'hub'));
+  expect(back.kind).toBe('boat');
+  const x = await page.evaluate(() => window.__game.player.x);
+  expect(x).toBeGreaterThan(back.x + back.w); // put ashore, not left on the boat
+  await walkTo(page, back.x + back.w + 26);
+  await jumpAboard(page, -1);
+  await page.waitForFunction(() => location.hash === '#/', null, { timeout: 8000 });
+  await roomReady(page, 'hub');
+  const px = await page.evaluate(() => window.__game.player.x);
+  expect(px).toBeLessThan(boat.x); // back on the jetty
+  expect(px).toBeGreaterThan(boat.x - 60);
+  expect(await page.evaluate(() => window.__game.cam)).toBeGreaterThan(300); // looking at the pond
+});
+
+test('secret: falling in the water is harmless, you climb back onto the jetty', async ({ page }) => {
+  await gameReady(page);
+  const boat = await thing(page, 'island');
+  await walkTo(page, boat.x - 26);
+  await page.keyboard.down('ArrowRight'); // walk off the end without jumping
+  await page.waitForFunction(() => window.__game.splashes > 0, null, { timeout: 5000 });
+  await page.keyboard.up('ArrowRight');
+  await roomReady(page, 'hub');
+  const [x, y] = await page.evaluate(() => [window.__game.player.x, window.__game.player.y]);
+  expect(x).toBeLessThan(boat.x);
+  expect(y).toBeLessThanOrEqual(148.5);
+  expect(await page.evaluate(() => window.__game.room)).toBe('hub');
+});
+
+test('secret: the island chest opens a note', async ({ page }) => {
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  const chest = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'chest'));
+  await walkTo(page, chest.x + chest.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#panel')).toContainText('island');
+});
+
+// ---------- first visit: the controls are taught in the world ----------
+test('a first-time visitor is shown how to walk, then how to jump, and never again', async ({ page }) => {
+  await gameReady(page);
+  await expect(page.locator('#tip')).toBeVisible();
+  await expect(page.locator('#tip')).toContainText('←');
+  await walkTo(page, (await page.evaluate(() => window.__game.player.x)) + 40);
+  await expect(page.locator('#tip')).toContainText('space');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#tip')).toBeHidden();
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.moving === false);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#tip')).toBeHidden();
+});
+
+test('up jumps when there is nothing to open, and WASD moves too', async ({ page }) => {
+  await gameReady(page);
+  const y0 = await page.evaluate(() => window.__game.player.y);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction((y) => window.__game.player.y < y - 15, y0, { timeout: 2000 });
+  await page.waitForFunction(() => window.__game.player.y >= 147.5);
+  const x0 = await page.evaluate(() => window.__game.player.x);
+  await page.keyboard.down('d');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('d');
+  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
 });

@@ -1,7 +1,11 @@
 // Rooms: each has its own hash address and is laid out from site data.
-import { PASSAGES, GROUND_Y } from './world.js';
+import { PASSAGES, GROUND_Y, POND, HUB_WIDTH, DECK_Y } from './world.js';
 
-export const ROOMS = ['hub', 'about', 'projects', 'blog', 'socials'];
+export { POND, HUB_WIDTH };
+export const ROOMS = ['hub', 'about', 'projects', 'blog', 'socials', 'island'];
+
+// The island: open sea on the left with the boat, a sandy shore from shoreX on.
+export const ISLAND = { shoreX: 112, boatX: 36, boatW: 52 };
 
 export function parseRoute(hash) {
   const name = (hash || '').replace(/^#\/?/, '').replace(/\/$/, '');
@@ -21,16 +25,18 @@ export const SOCIALS_EDGE = 40;
 
 // Stretches of floor where critters may wander, clear of the lift shaft and the open air.
 export function groundSegments(room, width) {
-  if (room === 'hub') return [[70, 152], [198, 310]];
+  if (room === 'hub') return [[70, 152], [198, POND.jettyStart - 6]];
   if (room === 'socials') return [[SOCIALS_EDGE + 6, width - 8]];
   if (room === 'blog') return [[46, width - 8]];
+  if (room === 'island') return [[ISLAND.shoreX + 30, width - 10]];
   return [[44, width - 8]];
 }
 
-// The way back to the hub, at the left end of the room. Same kind as the hub entrance.
+// The way back, at the left end of the room. Same kind as the entrance that leads in.
 function exitFor(room) {
   const kind = PASSAGES[room];
-  const base = { id: `${room}-exit`, kind, to: 'hub' };
+  const base = { id: `${room}-exit`, kind, to: 'hub', back: true };
+  if (kind === 'boat') return { ...base, x: ISLAND.boatX, y: DECK_Y, w: ISLAND.boatW, h: 6 };
   if (kind === 'lift') return { ...base, x: 8, y: GROUND_Y, w: 30, h: 6 };
   if (kind === 'moth') return { ...base, x: 28, y: GROUND_Y - 34, w: 34, h: 24 };
   if (kind === 'door') return { ...base, x: 6, y: GROUND_Y - 40, w: 30, h: 40 };
@@ -41,6 +47,13 @@ function exitFor(room) {
 // The socials room hangs one crystal per link from the canopy, with the bench beside them.
 export function roomLayout(room, items) {
   const exit = exitFor(room);
+  if (room === 'island') {
+    return { width: 320, things: [
+      exit,
+      { id: 'chest', kind: 'chest', x: 236, y: GROUND_Y - 12, w: 18, h: 12 },
+      { id: 'hammock', kind: 'bench', x: 156, y: GROUND_Y - 10, w: 30, h: 10, hammock: true },
+    ] };
+  }
   if (room === 'socials') {
     const crystals = items.map((l, i) => ({
       id: `crystal-${l.id}`, kind: 'crystal', link: l.id, x: 96 + i * 26, y: i % 2 ? 82 : 86, w: 10, h: 18,

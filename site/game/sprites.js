@@ -257,6 +257,13 @@ const bug = [
 const flash = (f) => f.map((r) => r.replace(/[^.]/g, 'G'));
 const bugFrames = [...bug, flash(bug[0])];
 
+// ---------- island crab (8 x 6), walks sideways like the bug ----------
+const crab = [
+  ['.R....R.', 'RRk..kRR', '.kRRRRk.', 'kRrRRrRk', '.kkkkkk.', 'k.k..k.k'],
+  ['R......R', '.Rk..kR.', '.kRRRRk.', 'kRrRRrRk', '.kkkkkk.', '.k.kk.k.'],
+];
+const crabFrames = [...crab, flash(crab[0])];
+
 // ---------- link glyphs (7 x 7), shown when a crystal shatters ----------
 const glyphs = {
   github: ['..GGG..', '.GGGGG.', 'GG.G.GG', 'GGGGGGG', 'GGGGGGG', '.G.G.G.', '..G.G..'],
@@ -281,6 +288,7 @@ export const SPRITES = {
   crystal: { frames: [crystal] },
   moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
   bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
+  crab: { frames: crabFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   tablet: { frames: tablet },
   bench: { frames: [bench] },
   lantern: { frames: lantern },

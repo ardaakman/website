@@ -19,6 +19,12 @@ export const content = {
     { id: 'linkedin', label: 'linkedin', url: 'https://www.linkedin.com/in/arda-akman/' },
     { id: 'twitter', label: 'twitter', url: 'https://x.com/arda_akmann' },
   ],
+  // The note in the island's chest.
+  secret: {
+    text: 'You found the island. Most visitors never get past the garden, so this one is just for you: thanks for poking around. If you made it this far, tell me how you found it.',
+    label: 'tell me on Twitter',
+    url: 'https://x.com/arda_akmann',
+  },
   hello: {
     text: 'Rest a while. If you want to chat, or have good learning sources in robotics, send me a message.',
     label: 'DM me on Twitter',

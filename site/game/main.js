@@ -1,8 +1,8 @@
 // Game homepage: boot, routing between rooms, the player, and every interaction.
 import { initialMode } from './mode.js';
 
-// Loading screen: the bar moves one step per part loaded (9 modules, the blog list, the sprites).
-const LOAD_STEPS = 11;
+// Loading screen: the bar moves one step per part loaded (11 modules, the blog list, the sprites).
+const LOAD_STEPS = 13;
 const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
 const LOAD_GIVE_UP_MS = 15000;
 const POSTS_TIMEOUT_MS = 4000;
@@ -61,7 +61,7 @@ if (mode === 'simple') {
 }
 
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -71,19 +71,28 @@ async function boot() {
     import('./panel.js'),
     import('./scenery.js'),
     import('./critters.js'),
+    import('./movement.js'),
+    import('./secrets.js'),
   ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
   const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
   const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
-  const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE } = rooms;
+  const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
+  const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera } = movement;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawSignpost, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
 
   const canvas = document.getElementById('game');
   const fade = document.getElementById('fade');
   const hint = document.getElementById('hint');
+  const tipEl = document.getElementById('tip');
+  // First visit: teach walking, then jumping, in the world, once.
+  const store = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; } return value; };
+  let tip = store('taught') === '1' ? null : 'walk';
+  let tipFrom = null;
   const title = document.getElementById('title');
 
   wirePanel();
@@ -120,7 +129,12 @@ async function boot() {
   // ---------- shared state ----------
   const state = { panelOpen: false, transitioning: false };
   const linkGate = createGate(800, () => performance.now());
-  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [] });
+  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [], splashes: 0 });
+  // People who ask for less motion get no screen shake.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shake = (n) => { if (!calm) k.shake(n); };
+  // Set once the island's chest is opened; the pond signpost then shows a little flag.
+  const found = () => { try { return localStorage.getItem('found-island') === '1'; } catch { return false; } };
   let prevRoom = null;
   let posts = [];
   try {
@@ -183,6 +197,7 @@ async function boot() {
     let width = W;
     let things;
     if (room === 'hub') {
+      width = HUB_WIDTH;
       things = THINGS.map((t) => ({ ...t }));
     } else {
       const items = room === 'about' ? content.bio : room === 'projects' ? content.projects : room === 'socials' ? content.links : posts;
@@ -193,17 +208,33 @@ async function boot() {
     }
     G.things = things;
     const lift = things.find((t) => t.kind === 'lift');
+    const pond = room === 'hub'; // the hub ends in a pond, off the first screen to the right
+    const island = room === 'island';
 
     // In the socials room the walkway ends at SOCIALS_EDGE; left of it is open air where the moth waits.
-    const gaps = lift ? [[lift.x, lift.x + lift.w]] : room === 'socials' ? [[-20, SOCIALS_EDGE]] : [];
-    addCave(k, { width, seed: room, gaps, treetop: room === 'socials' });
-    addAtmosphere(k, { width, seed: room });
+    if (island) {
+      addShore(k, { width, seed: room, shoreX: ISLAND.shoreX });
+      addWater(k, { x0: -10, x1: ISLAND.shoreX + 2, seed: room, sunset: true });
+    } else {
+      const gaps = lift ? [[lift.x, lift.x + lift.w]] : room === 'socials' ? [[-20, SOCIALS_EDGE]] : [];
+      addCave(k, { width, seed: room, gaps, open: pond ? [[POND.jettyStart, width + 20]] : [], treetop: room === 'socials' });
+    }
+    if (pond) {
+      addWater(k, { x0: POND.jettyStart, x1: width + 10, seed: room });
+      addJetty(k, { x0: POND.jettyStart, x1: POND.jettyEnd });
+      addFish(k, { x0: POND.jettyEnd + 4, x1: POND.boatX + 4 });
+    }
+    addAtmosphere(k, { width, seed: room, petals: !island });
 
     // Solid floor and side walls.
     const solid = (x, y, w, h) => k.add([k.rect(w, h), k.pos(x, y), k.area(), k.body({ isStatic: true }), k.opacity(0)]);
     // One unbroken floor. The lift shaft is only drawn: whoever rides the lift is a stand-in with
     // no physics, so the floor needs no hole, and a single piece has no seams to snag on.
-    if (room !== 'socials') {
+    if (pond) {
+      solid(-20, GROUND_Y, POND.jettyEnd + 20, 40); // grass and jetty; past it is water
+    } else if (island) {
+      solid(ISLAND.shoreX, GROUND_Y, width - ISLAND.shoreX + 20, 40);
+    } else if (room !== 'socials') {
       solid(-20, GROUND_Y, width + 40, 40);
     } else {
       solid(SOCIALS_EDGE, GROUND_Y, width - SOCIALS_EDGE + 20, 40);
@@ -301,7 +332,7 @@ async function boot() {
         }]);
       } else if (t.kind === 'moth') {
         // A big friendly moth hovering in place. While it carries someone, `busy` stops the hover.
-        const home = t.to === 'hub' ? k.vec2(30, GROUND_Y - 26) : k.vec2(t.x + t.w / 2, GROUND_Y - 26);
+        const home = t.back ? k.vec2(30, GROUND_Y - 26) : k.vec2(t.x + t.w / 2, GROUND_Y - 26);
         const m = { pos: home.clone(), home, busy: false, back: null };
         objs[t.id] = m;
         G.moth = m;
@@ -315,8 +346,48 @@ async function boot() {
             k.drawSprite({ sprite: 'moth', frame, pos: at, anchor: 'center' });
           },
         }]);
+      } else if (t.kind === 'bench' && t.hammock) {
+        // A hammock slung between two posts on the island.
+        k.add([k.z(-6), {
+          draw() {
+            for (const px of [t.x - 6, t.x + t.w + 4]) k.drawRect({ pos: k.vec2(px, GROUND_Y - 22), width: 2, height: 22, color: col('#6e4527') });
+            const sway = Math.sin(k.time() * 1.2) * 1.5;
+            for (let i = 0; i <= t.w + 8; i++) {
+              const s = i / (t.w + 8);
+              const y = GROUND_Y - 20 + Math.sin(s * Math.PI) * 10 + sway * Math.sin(s * Math.PI);
+              k.drawRect({ pos: k.vec2(t.x - 5 + i, Math.round(y)), width: 1, height: 2, color: col(i % 6 < 3 ? '#e9826a' : '#f6f1dc') });
+            }
+          },
+        }]);
+        objs[t.id] = {};
       } else if (t.kind === 'bench') {
         k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(-6)]);
+        objs[t.id] = {};
+      } else if (t.kind === 'boat') {
+        // Moored at rest facing out; `x` moves when it sails, the collider stays at the mooring.
+        const o = { x: t.x, bob: 0, dir: room === 'pond' ? 1 : -1, sail: 0 };
+        o.body = solid(t.x, t.y, t.w, 4);
+        objs[t.id] = o;
+        k.add([k.z(-1.5), {
+          update() { o.bob = Math.round(Math.sin(k.time() * 2 + t.x) * 0.8); },
+          draw() { drawBoat(k, { x: o.x, y: t.y + o.bob, w: t.w, dir: o.dir, sail: o.sail }); },
+        }]);
+      } else if (t.kind === 'chest') {
+        const o = { open: 0 };
+        objs[t.id] = o;
+        k.add([k.z(-6), { draw() { drawChest(k, t, o.open); } }]);
+      } else if (t.kind === 'sign') {
+        k.add([k.z(-6), {
+          draw() {
+            drawSignpost(k, t);
+            if (found()) {
+              // A souvenir from the island: the boat's little red flag on top of the post.
+              const cx = t.x + t.w / 2;
+              k.drawRect({ pos: k.vec2(cx, t.y - 8), width: 1, height: 8, color: col('#6e4527') });
+              k.drawRect({ pos: k.vec2(cx + 1, t.y - 8 + Math.round(Math.sin(k.time() * 6))), width: 5, height: 3, color: col('#d9493a') });
+            }
+          },
+        }]);
         objs[t.id] = {};
       } else if (t.kind === 'shrine') {
         k.add([k.z(-6), {
@@ -360,7 +431,7 @@ async function boot() {
     }
 
     // Lanterns swinging on ropes.
-    const lanterns = room === 'hub' ? [84, 210, 290] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
+    const lanterns = island ? [] : room === 'hub' ? [84, 210, 330, 440] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
     for (const lx of lanterns) {
       const len = 22 + (lx % 17);
       const l = k.add([k.sprite('lantern'), k.pos(lx, CEILING_Y - 9), k.anchor('top'), k.rotate(0), k.z(-9)]);
@@ -405,27 +476,33 @@ async function boot() {
           const flinching = c.flinchFor > 0;
           const frame = flinching && Math.floor(k.time() * 24) % 2 === 0 ? 2 : Math.floor(k.time() * 6 + c.x * 0.1) % 2;
           const hop = flinching ? -Math.sin((c.flinchFor / CRITTER.flinch) * Math.PI) * 3 : 0;
-          k.drawSprite({ sprite: 'bug', frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
+          k.drawSprite({ sprite: island ? 'crab' : 'bug', frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
         }
       },
     }]);
 
     // ---------- the player ----------
     // In a room you arrive through its way out; in the hub, through the entrance of the room you left.
-    const entry = room === 'hub' ? things.find((t) => t.to === prevRoom) : things.find((t) => t.to === 'hub');
-    const spawn = entry ? { x: entry.x + entry.w / 2 + 16, y: GROUND_Y } : { x: SPAWN.x, y: GROUND_Y };
+    // Back from the island you arrive by boat at the pond.
+    const entry = things.find((t) => t.to === prevRoom) ?? things.find((t) => t.back);
+    const spawnX = entry ? entry.x + entry.w / 2 + 16 : SPAWN.x;
+    const spawn = { x: Math.min(Math.max(spawnX, EDGE + 8), width - EDGE - 8), y: GROUND_Y };
     const player = k.add([
       k.sprite('player', { anim: 'idle' }),
       k.pos(spawn.x, spawn.y),
       k.anchor('bot'),
       k.area({ scale: k.vec2(0.66, 0.88) }),
-      k.body({ jumpForce: 230 }),
+      k.body({ jumpForce: MOVE.jumpV }),
       k.scale(1),
       k.opacity(1),
       k.z(10),
     ]);
-    k.setGravity(640);
-    const SPEED = 82;
+    k.setGravity(MOVE.gravity);
+    let vx = 0; // sideways speed, eased by movement.js
+    const jump = createJump(); // coyote time and the jump buffer
+    const cam = { x: W / 2, f: W / 2, ahead: 0 };
+    followCamera(cam, { x: spawn.x, facing: 1, width, dt: 10, screens: room === 'hub' }); // start where the traveller is
+    let stepT = 0;
     let facing = 1;
     let strikeT = 0;
     let strikeCooldown = 0;
@@ -461,7 +538,49 @@ async function boot() {
       player.scale = k.vec2(1.3, 0.72);
       k.tween(player.scale, k.vec2(1, 1), 0.18, (v) => { player.scale = v; }, k.easings.easeOutBack);
       puff(player.pos.add(0, -1), 6);
+      // Landing on a boat's deck sets sail.
+      const plat = player.curPlatform();
+      const boat = things.find((t) => t.kind === 'boat' && objs[t.id].body === plat);
+      if (boat && canMove(state) && triggerFor(boat, 'land') === 'travel') leave(boat);
     });
+
+    function doJump() {
+      if (tip === 'jump') { tip = null; store('taught', '1'); }
+      player.jump(MOVE.jumpV);
+      player.scale = k.vec2(0.8, 1.2);
+      k.tween(player.scale, k.vec2(1, 1), 0.12, (v) => { player.scale = v; }, k.easings.easeOutQuad);
+      puff(player.pos.add(0, -1), 3, { up: 4 });
+    }
+    const JUMP_KEYS = ['space', 'z', 'k'];
+    const jumpHeld = () => JUMP_KEYS.some((key) => k.isKeyDown(key)) || k.isKeyDown('up') || k.isKeyDown('w');
+
+    // Falling in the water is harmless: a splash, and you climb back out where it is dry.
+    async function splash() {
+      state.transitioning = true;
+      G.moving = true;
+      G.splashes += 1;
+      const at = k.vec2(player.pos.x, WATER_LINE);
+      splashRing(k, at);
+      puff(at, 14, { c: '#e6fbf7', spread: 30, up: 46, life: 0.6 });
+      player.hidden = true;
+      player.paused = true;
+      await wait(0.6);
+      if (!live()) return;
+      const dry = pond ? POND.jettyEnd - 12 : ISLAND.shoreX + 12;
+      player.pos = k.vec2(dry, GROUND_Y - 12);
+      player.vel = k.vec2(0, 0);
+      vx = 0;
+      facing = pond ? 1 : -1;
+      player.hidden = false;
+      player.paused = false;
+      puff(player.pos.add(0, -10), 6, { c: '#7fd0d6', up: 4 });
+      await wait(0.4);
+      if (!live()) return;
+      state.transitioning = false;
+      G.player.x = player.pos.x;
+      G.player.y = player.pos.y;
+      G.moving = false;
+    }
 
     // ---------- passages: the same animation going in and coming out ----------
     // While moving through a passage, the real player is hidden and paused, and a stand-in
@@ -493,7 +612,7 @@ async function boot() {
         p = standIn(cx, from, 'idle');
         p.z = 10;
         await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
-        k.shake(1);
+        shake(1);
       } else if (t.kind === 'moth') {
         // The moth brings you: down from the canopy in the hub, up from below in the socials room.
         const m = o;
@@ -511,6 +630,27 @@ async function boot() {
         p.play('idle');
         m.back = k.tween(m.pos.clone(), m.home, 0.6, (v) => { m.pos = v; }, k.easings.easeInOutQuad);
         m.back.onEnd(() => { m.busy = false; m.back = null; });
+      } else if (t.kind === 'boat') {
+        // The boat sails in with you aboard, then you hop ashore.
+        const inPond = room === 'hub';
+        o.dir = inPond ? -1 : 1;
+        o.sail = 1;
+        o.x = inPond ? width + 40 : -t.w - 50;
+        p = standIn(o.x + t.w / 2, t.y, 'idle');
+        p.z = 10;
+        p.flipX = inPond;
+        const ride = p.onUpdate(() => { p.pos = k.vec2(o.x + t.w / 2, t.y + o.bob); });
+        await tween(o.x, t.x, 1.4, (v) => { o.x = v; }, k.easings.easeOutQuad);
+        shake(1);
+        k.tween(1, 0, 0.6, (v) => { o.sail = v; });
+        ride.cancel();
+        const shore = inPond ? POND.jettyEnd - 14 : ISLAND.shoreX + 14;
+        const from = p.pos.clone();
+        p.play('jump');
+        await tween(0, 1, 0.45, (s) => { p.pos = k.vec2(from.x + (shore - from.x) * s, from.y + (GROUND_Y - from.y) * s - Math.sin(s * Math.PI) * 16); }, k.easings.linear);
+        p.play('idle');
+        puff(k.vec2(shore, GROUND_Y - 1), 5);
+        facing = inPond ? -1 : 1;
       }
       player.pos = k.vec2(p.pos.x, GROUND_Y);
       player.vel = k.vec2(0, 0);
@@ -527,7 +667,7 @@ async function boot() {
       const p = standIn(player.pos.x, player.pos.y, 'walk');
       if (t.kind === 'door' || t.kind === 'gate') {
         p.flipX = cx < p.pos.x;
-        if (t.kind === 'gate') k.shake(1);
+        if (t.kind === 'gate') shake(1);
         o.anim?.cancel();
         tween(o.open, 1, 0.4, (v) => { o.open = v; });
         await tween(p.pos.x, cx, 0.3, (v) => { p.pos.x = v; }, k.easings.linear);
@@ -561,6 +701,18 @@ async function boot() {
           tween(m.pos.clone(), k.vec2(m.home.x - 8, H + 40), 0.8, (v) => { m.pos = v; }, k.easings.easeInQuad);
           await wait(0.5);
         }
+      } else if (t.kind === 'boat') {
+        // Cast off: the sail fills and the boat carries you away.
+        const inPond = room === 'hub';
+        p.play('idle');
+        p.z = 10;
+        const off = p.pos.x - o.x;
+        o.dir = inPond ? 1 : -1;
+        p.onUpdate(() => { p.pos = k.vec2(o.x + off, t.y + o.bob); });
+        shake(1);
+        tween(0, 1, 0.5, (v) => { o.sail = v; });
+        tween(o.x, inPond ? width + 50 : -t.w - 70, 1.7, (v) => { o.x = v; }, k.easings.easeInQuad);
+        await wait(1.2);
       }
       if (live()) goRoom(t.to);
     }
@@ -570,7 +722,7 @@ async function boot() {
       let bestD = Infinity;
       for (const t of things) {
         if (t.kind === 'engraving' && Math.abs(player.pos.x - (t.x + t.w / 2)) < 30) return t;
-        const pad = t.kind === 'crystal' ? 8 : 4;
+        const pad = t.kind === 'crystal' ? 8 : t.kind === 'boat' ? 24 : 4;
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
         if (t.kind === 'crystal' && objs[t.id].sprite.hidden) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
@@ -579,7 +731,11 @@ async function boot() {
       return best;
     };
     const hintFor = (t) => {
-      if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.to === 'hub' ? 'back' : t.to}`;
+      if (t.kind === 'boat') return `jump aboard · ${t.back ? 'back' : t.to}`;
+      if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.back ? 'back' : t.to}`;
+      if (t.kind === 'chest') return objs[t.id].open ? '↑ read the note' : '↑ open';
+      if (t.kind === 'sign') return t.text;
+      if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
       if (t.kind === 'crystal') return `x  ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
       if (t.kind === 'shrine') return `↑ ${t.item.name}`;
@@ -593,6 +749,9 @@ async function boot() {
       if (t.kind === 'engraving') return t.y - 12;
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
+      if (t.kind === 'boat') return t.y - 36;
+      if (t.kind === 'chest') return GROUND_Y - 22;
+      if (t.kind === 'bench' && t.hammock) return GROUND_Y - 26;
       if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
     };
@@ -606,9 +765,12 @@ async function boot() {
       if (!canMove(state)) return;
       if (sitting && event === 'up') return;
       const t = near();
-      if (!t) return;
-      const action = triggerFor(t, event);
-      if (!action) return;
+      const action = t ? triggerFor(t, event) : null;
+      // Many people press up to jump. When up opens nothing, it jumps.
+      if (!action) {
+        if (event === 'up' && !sitting) pressJump(jump);
+        return;
+      }
       const o = objs[t.id];
       if (action === 'travel') {
         if (!player.isGrounded()) return;
@@ -636,6 +798,29 @@ async function boot() {
         show({
           title: p.name,
           html: `<p>${p.blurb}</p><p class="links"><a href="${p.url}" target="_blank" rel="noopener">visit ↗</a><a href="${p.source}" target="_blank" rel="noopener">source ↗</a></p>`,
+        });
+      } else if (action === 'treasure') {
+        if (!player.isGrounded()) return;
+        const first = !o.open;
+        try { localStorage.setItem('found-island', '1'); } catch { /* private mode: no souvenir */ }
+        const note = () => show({
+          title: 'the island',
+          html: `<p>${content.secret.text}</p><p class="links"><a href="${content.secret.url}" target="_blank" rel="noopener">${content.secret.label} ↗</a></p>`,
+        });
+        if (!first) { note(); return; }
+        state.transitioning = true;
+        k.tween(0, 1, 0.5, (v) => { o.open = v; }, k.easings.easeOutBack);
+        const at = k.vec2(t.x + t.w / 2, GROUND_Y - 14);
+        k.wait(0.25, () => {
+          shards(at);
+          puff(at, 16, { c: '#ffe066', spread: 50, up: 60, life: 0.9 });
+          ring(at, '#ffe066');
+          shake(1);
+        });
+        k.wait(0.8, () => {
+          if (!live()) return;
+          state.transitioning = false;
+          note();
         });
       } else if (action === 'post') {
         state.transitioning = true;
@@ -677,7 +862,7 @@ async function boot() {
           puff(at, 10, { c: '#ff8fb8', spread: 40, up: 30, life: 0.7 });
           puff(at, 6, { c: '#4aa3c8', spread: 30, up: 20 });
           ring(at, '#ff8fb8');
-          k.shake(1);
+          shake(1);
         }
       }
     }
@@ -688,7 +873,7 @@ async function boot() {
       const center = k.vec2(t.x + t.w / 2, t.y + 9);
       shards(center);
       ring(center);
-      k.shake(2);
+      shake(2);
       k.debug.timeScale = 0.05;
       setTimeout(() => { k.debug.timeScale = 1; }, 60);
       const g = k.add([k.sprite(o.glyph), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
@@ -703,20 +888,18 @@ async function boot() {
       });
     }
 
-    k.onKeyPress('space', () => {
-      if (!canMove(state)) return;
-      if (sitting) return;
-      if (player.isGrounded()) {
-        player.jump();
-        puff(player.pos.add(0, -1), 4, { up: 4 });
-      }
+    // Jump keys: remembered for a moment, so a press just before landing still counts.
+    k.onKeyPress(JUMP_KEYS, () => {
+      if (!canMove(state) || sitting) return;
+      pressJump(jump);
     });
-    k.onKeyRelease('space', () => {
+    // Letting go early makes a smaller hop.
+    k.onKeyRelease([...JUMP_KEYS, 'up', 'w'], () => {
       if (player.vel.y < 0) player.vel.y *= 0.5;
     });
-    k.onKeyPress('x', strike);
-    k.onKeyPress('up', () => interact('up'));
-    k.onKeyPress('down', () => interact('down'));
+    k.onKeyPress(['x', 'j'], strike);
+    k.onKeyPress(['up', 'w'], () => interact('up'));
+    k.onKeyPress(['down', 's'], () => interact('down'));
 
     k.onUpdate(() => {
       const dt = k.dt();
@@ -729,24 +912,43 @@ async function boot() {
         if (k.isKeyDown('right') || k.isKeyDown('d')) dir += 1;
       }
       if (sitting && dir !== 0) { sitting = false; player.gravityScale = 1; }
-      if (!sitting && !player.paused) player.move(dir * SPEED, 0);
+      const grounded = player.isGrounded();
+      if (sitting || player.paused) vx = 0;
+      else {
+        vx = runSpeed(vx, dir, grounded, dt);
+        player.move(vx, 0);
+      }
       if (dir !== 0) {
-        if (dir !== facing && player.isGrounded()) puff(player.pos.add(-dir * 3, -1), 3, { spread: 10, up: 6 });
+        if (dir !== facing && grounded) puff(player.pos.add(-dir * 3, -1), 3, { spread: 10, up: 6 });
         facing = dir;
       }
       player.flipX = facing < 0;
+      // A little dust at each footfall.
+      stepT = grounded && Math.abs(vx) > 40 ? stepT + dt : 0;
+      if (stepT > 0.22) { stepT = 0; puff(player.pos.add(-facing * 3, -1), 1, { spread: 6, up: 3 }); }
 
+      // Jumping: coyote time, the jump buffer, quicker falls, a float at the top, a top speed.
+      if (!player.paused) {
+        tickJump(jump, dt, grounded);
+        if (movable && !sitting && takeJump(jump)) doJump();
+        if (!sitting) player.gravityScale = gravityScale(player.vel.y, jumpHeld());
+        if (player.vel.y > MOVE.maxFall) player.vel.y = MOVE.maxFall;
+      }
+
+      if ((pond || island) && !state.transitioning && player.pos.y > WATER_LINE + 6) splash();
       if (player.pos.y > H + 40) { player.pos = k.vec2(spawn.x, GROUND_Y - 20); player.vel = k.vec2(0, 0); }
 
       const anim = sitting ? 'sit'
         : strikeT > 0 ? 'strike'
           : !player.isGrounded() ? (player.vel.y < 0 ? 'jump' : 'fall')
-            : dir !== 0 ? 'walk' : 'idle';
+            : Math.abs(vx) > 10 ? 'walk' : 'idle';
       if (player.getCurAnim()?.name !== anim) player.play(anim);
 
-      // Camera follows in wide rooms.
-      const camX = width > W ? Math.min(Math.max(player.pos.x, W / 2), width - W / 2) : W / 2;
-      k.setCamPos(Math.round(camX), H / 2);
+      // Camera eases after the traveller in wide rooms, looking a little ahead.
+      followCamera(cam, { x: player.pos.x, facing, width, dt, screens: room === 'hub' });
+      const camX = cam.x;
+      G.cam = camX;
+      k.setCamPos(camX, H / 2);
 
       // Hint text above the nearest thing.
       const t = !state.transitioning && !state.panelOpen ? near() : null;
@@ -765,6 +967,22 @@ async function boot() {
         G.hint = null;
       }
 
+      // The first-visit tip floats over the traveller's head until it is done.
+      if (tip === 'walk') {
+        tipFrom ??= player.pos.x;
+        if (Math.abs(player.pos.x - tipFrom) > 24) tip = 'jump';
+      }
+      if (tip && room === 'hub' && !state.transitioning && !state.panelOpen && !player.hidden) {
+        const rect = canvas.getBoundingClientRect();
+        const stage = canvas.parentElement.getBoundingClientRect();
+        tipEl.textContent = tip === 'walk' ? '← → to walk' : 'space to jump';
+        tipEl.style.left = `${rect.left - stage.left + (player.pos.x - (camX - W / 2)) * scale}px`;
+        tipEl.style.top = `${rect.top - stage.top + (player.pos.y - 26) * scale}px`;
+        tipEl.classList.add('on');
+      } else {
+        tipEl.classList.remove('on');
+      }
+
       G.player.x = player.pos.x;
       G.player.y = player.pos.y;
     });
@@ -777,6 +995,9 @@ async function boot() {
     const done = () => {
       if (!live()) return;
       state.transitioning = false;
+      // Report where the arrival left the traveller now, not a frame later.
+      G.player.x = player.pos.x;
+      G.player.y = player.pos.y;
       G.moving = false;
     };
     // Nothing moves, and the arrival waits, until the loading screen starts to fade.
@@ -794,7 +1015,7 @@ async function boot() {
       return;
     }
     // Keep game keys working after a click elsewhere.
-    if (!isPanelOpen() && document.activeElement !== canvas && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x'].includes(e.key)) {
+    if (!isPanelOpen() && document.activeElement !== canvas && GAME_KEYS.includes(e.key)) {
       canvas.focus();
     }
   });
@@ -802,7 +1023,7 @@ async function boot() {
 
   // Kaplay hears keys only on the canvas. When the page loses focus (for example a crystal
   // opened a new tab), the key-up goes elsewhere; release every game key so none stays held.
-  const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x', 'a', 'd'];
+  const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x', 'a', 'd', 'w', 's', 'z', 'k', 'j'];
   const releaseKeys = () => {
     for (const key of GAME_KEYS) canvas.dispatchEvent(new KeyboardEvent('keyup', { key }));
   };

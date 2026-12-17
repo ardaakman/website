@@ -101,10 +101,11 @@ export function doorMap() {
 }
 
 // Back walls, canopy and floor. `gaps` are x ranges where the floor opens (the lift shaft).
-export function addCave(k, { width, seed, gaps = [], treetop = false }) {
+// `open` ranges have no floor either, but are left for something else to fill (the pond's water).
+export function addCave(k, { width, seed, gaps = [], open = [], treetop = false }) {
   const rnd = seeded(seed);
   const col = (h) => k.Color.fromHex(h);
-  const inGap = (x) => gaps.some(([a, b]) => x >= a && x < b);
+  const inGap = (x) => [...gaps, ...open].some(([a, b]) => x >= a && x < b);
 
   // Rounded bushes and tree crowns in two layers.
   const blobs = (n, yMin, yMax, rMin, rMax) => Array.from({ length: n }, () => ({
@@ -248,7 +249,7 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
 }
 
 // Soft mist, fireflies, butterflies and drifting petals.
-export function addAtmosphere(k, { width, seed }) {
+export function addAtmosphere(k, { width, seed, petals = true }) {
   const rnd = seeded(seed + 'air');
   const col = (h) => k.Color.fromHex(h);
   const fogLayer = (n, y0, speed, opacity) => Array.from({ length: n }, () => ({
@@ -306,7 +307,7 @@ export function addAtmosphere(k, { width, seed }) {
   }]);
 
   // A petal or leaf drifts down from the canopy now and then.
-  k.loop(0.5, () => {
+  if (petals) k.loop(0.5, () => {
     const x = rnd() * width;
     const c = C.petals[Math.floor(rnd() * C.petals.length)];
     const phase = rnd() * 6;

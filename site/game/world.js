@@ -7,21 +7,33 @@ export const CEILING_Y = 34;
 export const SPAWN = { x: 14, y: GROUND_Y - 16 };
 
 // Each room is entered and left through the same kind of passage.
-export const PASSAGES = { about: 'door', socials: 'moth', blog: 'lift', projects: 'gate' };
-// The key that takes you through a passage: into a room from the hub, and back out to the hub.
-const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', moth: 'up' };
-const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', moth: 'down' };
+// The secret island is a boat ride from the pond at the hub's right end.
+export const PASSAGES = { about: 'door', socials: 'moth', blog: 'lift', projects: 'gate', island: 'boat' };
+// What takes you through a passage: going in, and coming back the same way. 'land' means
+// landing on the boat's deck.
+const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', moth: 'up', boat: 'land' };
+const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', moth: 'down', boat: 'land' };
+
+// The hub runs on past the first screen to a pond: grass, a wooden jetty, then water with a
+// boat a running jump off the jetty's end. The gap is wide enough that walking off the end
+// splashes in, and the boat reaches the wall, so a long jump cannot overshoot it.
+export const HUB_WIDTH = 548;
+export const POND = { jettyStart: 420, jettyEnd: 460, boatX: 484, boatW: 52 };
+export const DECK_Y = GROUND_Y + 4; // a boat's deck sits a little below the jetty and the shore
 
 export const THINGS = [
   { id: 'door-about', kind: 'door', to: 'about', x: 36, y: GROUND_Y - 40, w: 30, h: 40 },
   { id: 'moth-socials', kind: 'moth', to: 'socials', x: 100, y: GROUND_Y - 34, w: 24, h: 24 },
   { id: 'lift-blog', kind: 'lift', to: 'blog', x: 160, y: GROUND_Y, w: 30, h: 6 },
   { id: 'gate-projects', kind: 'gate', to: 'projects', x: 232, y: GROUND_Y - 38, w: 30, h: 38 },
+  { id: 'pond-sign', kind: 'sign', x: 286, y: GROUND_Y - 24, w: 20, h: 24, text: '→ the pond' },
+  { id: 'boat-island', kind: 'boat', to: 'island', x: POND.boatX, y: DECK_Y, w: POND.boatW, h: 6 },
 ];
 
 const RULES = {
   crystal: { strike: 'link' },
   bench: { up: 'hello' },
+  chest: { up: 'treasure' },
   stone: { up: 'read' },
   shrine: { up: 'project' },
   stele: { up: 'post' },
@@ -29,7 +41,7 @@ const RULES = {
 
 // A passage (a thing with `to`) answers 'travel'; everything else follows RULES.
 export function triggerFor(thing, event) {
-  if (thing.to) return (thing.to === 'hub' ? LEAVE_KEY : ENTER_KEY)[thing.kind] === event ? 'travel' : null;
+  if (thing.to) return (thing.back ? LEAVE_KEY : ENTER_KEY)[thing.kind] === event ? 'travel' : null;
   return RULES[thing.kind]?.[event] ?? null;
 }
 

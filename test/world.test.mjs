@@ -19,12 +19,14 @@ test('each thing answers only its own action', () => {
 });
 
 test('you leave a room the way you came in: the lift goes back up, the moth flies back down', () => {
-  assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'up'), 'travel');
-  assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'down'), null);
-  assert.equal(triggerFor({ kind: 'moth', to: 'hub' }, 'down'), 'travel');
-  assert.equal(triggerFor({ kind: 'moth', to: 'hub' }, 'up'), null);
-  assert.equal(triggerFor({ kind: 'door', to: 'hub' }, 'up'), 'travel');
-  assert.equal(triggerFor({ kind: 'gate', to: 'hub' }, 'up'), 'travel');
+  const back = (kind) => ({ kind, to: 'hub', back: true });
+  assert.equal(triggerFor(back('lift'), 'up'), 'travel');
+  assert.equal(triggerFor(back('lift'), 'down'), null);
+  assert.equal(triggerFor(back('moth'), 'down'), 'travel');
+  assert.equal(triggerFor(back('moth'), 'up'), null);
+  assert.equal(triggerFor(back('door'), 'up'), 'travel');
+  assert.equal(triggerFor(back('gate'), 'up'), 'travel');
+  assert.equal(triggerFor({ kind: 'boat', to: 'hub', back: true }, 'land'), 'travel');
 });
 
 test('gate lets a key through once per cooldown', () => {
@@ -44,11 +46,13 @@ test('the character cannot move while a panel is open or during a transition', (
 
 test('the hub holds one entrance per room, inside the screen, in order, without overlap', () => {
   assert.equal(W, 320); assert.equal(H, 180); assert.equal(GROUND_Y, 148);
-  assert.deepEqual(THINGS.map((t) => t.kind), ['door', 'moth', 'lift', 'gate']);
-  assert.deepEqual(THINGS.map((t) => t.to), ['about', 'socials', 'blog', 'projects']);
-  for (const t of THINGS) {
+  const ways = THINGS.filter((t) => t.to);
+  assert.deepEqual(ways.map((t) => t.kind), ['door', 'moth', 'lift', 'gate', 'boat']);
+  assert.deepEqual(ways.map((t) => t.to), ['about', 'socials', 'blog', 'projects', 'island']);
+  for (const t of ways) {
     assert.equal(PASSAGES[t.to], t.kind, t.id);
-    assert.ok(t.x >= 0 && t.x + t.w <= W && t.y >= 0 && t.y + t.h <= H, t.id);
+    assert.ok(t.x >= 0 && t.y >= 0 && t.y + t.h <= H, t.id);
+    if (t.kind !== 'boat') assert.ok(t.x + t.w <= W, `${t.id} is on the first screen`);
   }
   for (let i = 1; i < THINGS.length; i++) {
     assert.ok(THINGS[i].x >= THINGS[i - 1].x + THINGS[i - 1].w, `${THINGS[i].id} overlaps`);

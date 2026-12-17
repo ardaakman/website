@@ -71,10 +71,58 @@ test('in the socials room the moth waits at the walkway edge, where the player c
 });
 
 test('ground segments for each room avoid the lift shaft and the open air in the treetops', () => {
-  const hub = groundSegments('hub', 320);
+  const hub = groundSegments('hub', 540);
   assert.ok(hub.length >= 1);
   for (const [a, b] of hub) assert.ok(b <= 160 || a >= 190, `${a}-${b} crosses the lift shaft`);
   for (const [a] of groundSegments('socials', 320)) assert.ok(a >= SOCIALS_EDGE);
   for (const [a] of groundSegments('blog', 320)) assert.ok(a >= 38);
   for (const [a, b] of groundSegments('about', 600)) assert.ok(a >= 0 && b <= 600 && b - a >= 40);
+});
+
+// ---------- the pond at the hub's right end, and the secret island by boat ----------
+import { POND, ISLAND, ROOMS, HUB_WIDTH } from '../site/game/rooms.js';
+import { triggerFor, GROUND_Y } from '../site/game/world.js';
+
+test('the island has an address; the pond is part of the hub, not a room', () => {
+  assert.equal(parseRoute('#/island'), 'island');
+  assert.equal(parseRoute('#/pond'), 'hub');
+  assert.ok(!ROOMS.includes('pond'));
+});
+
+test('the hub runs on past one screen to the pond, with a signpost pointing the way', () => {
+  assert.ok(HUB_WIDTH > 480, `hub width ${HUB_WIDTH}`);
+  const gate = THINGS.find((t) => t.to === 'projects');
+  const sign = THINGS.find((t) => t.kind === 'sign');
+  assert.match(sign.text, /pond/);
+  assert.ok(sign.x > gate.x + gate.w && sign.x + sign.w <= 320, 'the sign stands on the first screen, past the gate');
+  assert.ok(POND.jettyStart > 320, 'the pond is off the first screen');
+});
+
+test('a running jump from the jetty lands on the boat to the island; walking off the end splashes in', () => {
+  const boat = THINGS.find((x) => x.to === 'island');
+  assert.equal(boat.kind, 'boat');
+  assert.equal(triggerFor(boat, 'land'), 'travel');
+  // Walking off the end at full speed drops below the deck before reaching the boat.
+  const gap = boat.x - POND.jettyEnd;
+  assert.ok(gap >= 22 && gap <= 28, `gap ${gap}`);
+  assert.ok(boat.x + boat.w <= HUB_WIDTH - 6, 'the whole boat is inside the hub');
+  assert.ok(HUB_WIDTH - 6 - (boat.x + boat.w) < 8, 'no water past the boat wide enough to fall into');
+  assert.ok(boat.y > GROUND_Y, 'the deck sits a little below the jetty');
+});
+
+test('the island is left by the same boat, waiting off the shore, and has a chest to open', () => {
+  const l = roomLayout('island', []);
+  const boat = l.things.find((x) => x.to === 'hub');
+  assert.equal(boat.kind, 'boat');
+  assert.equal(triggerFor(boat, 'land'), 'travel');
+  const gap = ISLAND.shoreX - (boat.x + boat.w);
+  assert.ok(gap >= 22 && gap <= 28, `gap ${gap}`);
+  const chest = l.things.find((x) => x.kind === 'chest');
+  assert.ok(chest && chest.x > ISLAND.shoreX);
+  assert.equal(triggerFor(chest, 'up'), 'treasure');
+});
+
+test('critters stay on dry land', () => {
+  for (const [, b] of groundSegments('hub', HUB_WIDTH)) assert.ok(b <= POND.jettyStart, `${b}`);
+  for (const [a, b] of groundSegments('island', 320)) assert.ok(a >= ISLAND.shoreX + 4 && b <= 312, `${a}-${b}`);
 });
