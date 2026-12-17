@@ -1,4 +1,4 @@
-// Cavern scenery: back walls, ceiling, floor, fog, light motes, falling dust.
+// Garden scenery: sky bands, sunbeams, leaf canopy, grassy floor, fireflies, butterflies, petals.
 // Everything is drawn at the 320x180 logical size, so it comes out pixelated.
 import { GROUND_Y, CEILING_Y, H } from './world.js';
 
@@ -11,22 +11,31 @@ export function seeded(seedText) {
 }
 
 const C = {
-  void: '#080b14',
-  far: '#0e1426',
-  mid: '#131a2f',
-  near: '#192139',
-  rock: '#05070d',
-  rockEdge: '#222b44',
-  floor: '#0c101c',
-  floorTop: '#3c4a6b',
-  floorTop2: '#1f2840',
-  fleck: '#2a3450',
-  mote: '#cfe6ff',
-  fog: '#9fb8d9',
-  glow: '#9fd8ff',
+  sky: ['#0f2f2e', '#123733', '#153f37', '#19483b', '#1d5240'],
+  far: '#1d5546',
+  farHi: '#246251',
+  mid: '#22674c',
+  midHi: '#2f7d55',
+  beam: '#fff3b0',
+  canopy: '#0c2421',
+  canopyLeaf: '#2e7d4f',
+  canopyHi: '#5fb760',
+  vine: '#3f9a4c',
+  vineLeaf: '#7fd16a',
+  soil: '#1c2b22',
+  soil2: '#16231c',
+  grass: '#7fd16a',
+  grass2: '#3f9a4c',
+  pebble: '#2c4234',
+  flowers: ['#ff8fb8', '#ffe066', '#f6f1dc', '#9fdcff', '#ffb36b'],
+  mushStem: '#e9dcc0',
+  mushCap: '#ff9a5c',
+  fog: '#c9f7dc',
+  firefly: '#eaff8a',
+  petals: ['#ff8fb8', '#ffd1e3', '#9fd36a', '#ffe066'],
 };
 
-// Gate / doorway pixel map (30 x 38): stone arch with a dark opening.
+// Gate / doorway pixel map (30 x 38): mossy stone arch with a dark opening.
 export function archMap() {
   const rows = [];
   for (let y = 0; y < 38; y++) {
@@ -47,105 +56,163 @@ export function archMap() {
     }
     rows.push(row);
   }
+  // Moss and leaves over the top of the arch, flowers here and there.
+  const moss = (y, x) => {
+    const ch = rows[y][x];
+    if (ch === '.' || ch === 'k') return ch;
+    const n = (x * 7 + y * 13) % 5;
+    return n === 0 ? 'f' : n === 1 ? 'V' : 'v';
+  };
+  for (let y = 0; y < 8; y++) {
+    rows[y] = [...rows[y]].map((ch, x) => (ch === 'k' || ch === '.' ? ch : y < 3 || (x + y) % 3 === 0 ? moss(y, x) : ch)).join('');
+  }
+  for (const y of [8, 11, 14, 17, 21]) {
+    rows[y] = [...rows[y]].map((ch, x) => ((x === 0 || x === 29 || x === 1) && ch !== '.' ? 'V' : ch)).join('');
+  }
+  rows[37] = [...rows[37]].map((ch, x) => (ch !== '.' && ch !== 'k' && x % 2 === 0 ? 'v' : ch)).join('');
   return rows;
 }
 
-// Back walls, ceiling and floor. `gaps` are x ranges where the floor opens (the lift shaft).
+// Back walls, canopy and floor. `gaps` are x ranges where the floor opens (the lift shaft).
 export function addCave(k, { width, seed, gaps = [] }) {
   const rnd = seeded(seed);
   const col = (h) => k.Color.fromHex(h);
-
-  const layer = (n, minH, maxH) => Array.from({ length: n }, () => ({
-    x: rnd() * (width + 120) - 60,
-    w: 18 + rnd() * 40,
-    top: CEILING_Y + minH + rnd() * (maxH - minH),
-  }));
-  const far = layer(Math.ceil(width / 22), 10, 60);
-  const mid = layer(Math.ceil(width / 34), 30, 80);
-
-  const stalactites = [];
-  for (let x = -4; x < width + 4; x += 3 + rnd() * 9) {
-    stalactites.push({ x, w: 3 + rnd() * 8, h: 3 + rnd() * (rnd() < 0.2 ? 22 : 9) });
-  }
-  const roots = Array.from({ length: Math.ceil(width / 40) }, () => ({
-    x: rnd() * width, len: 10 + rnd() * 30, phase: rnd() * 6,
-  }));
-  const flecks = Array.from({ length: Math.ceil(width / 3) }, () => ({
-    x: Math.floor(rnd() * width), y: GROUND_Y + 3 + Math.floor(rnd() * (H - GROUND_Y - 3)),
-  }));
-  const pools = Array.from({ length: Math.ceil(width / 110) }, () => ({
-    x: rnd() * width, y: 70 + rnd() * 50, r: 30 + rnd() * 30,
-  }));
-
   const inGap = (x) => gaps.some(([a, b]) => x >= a && x < b);
 
-  // Far and mid layers move slower than the camera, which gives depth in wide rooms.
+  // Rounded bushes and tree crowns in two layers.
+  const blobs = (n, yMin, yMax, rMin, rMax) => Array.from({ length: n }, () => ({
+    x: rnd() * (width + 160) - 80, y: yMin + rnd() * (yMax - yMin), r: rMin + rnd() * (rMax - rMin),
+  }));
+  const far = blobs(Math.ceil(width / 18), 70, 130, 14, 30);
+  const mid = blobs(Math.ceil(width / 26), 105, 145, 10, 22);
+  const trunks = Array.from({ length: Math.ceil(width / 70) }, () => ({ x: rnd() * (width + 100) - 50, w: 3 + rnd() * 4 }));
+  const beams = Array.from({ length: Math.ceil(width / 90) + 1 }, () => ({ x: rnd() * (width + 80) - 40, w: 10 + rnd() * 16, phase: rnd() * 6 }));
+
+  const leaves = [];
+  for (let x = -6; x < width + 6; x += 3 + rnd() * 5) leaves.push({ x, r: 3 + rnd() * 5, dy: rnd() * 4 });
+  // Darker leaf clusters filling the canopy above the front edge.
+  const deep = Array.from({ length: Math.ceil(width / 6) }, () => ({
+    x: rnd() * (width + 20) - 10, y: rnd() * (CEILING_Y - 12), r: 3 + rnd() * 6,
+    c: rnd() < 0.5 ? '#143a30' : rnd() < 0.6 ? '#1b4a38' : '#235c40',
+  }));
+  const vines = Array.from({ length: Math.ceil(width / 26) }, () => ({
+    x: rnd() * width, len: 8 + rnd() * 34, phase: rnd() * 6, bud: rnd() < 0.5 ? C.flowers[Math.floor(rnd() * 3)] : null,
+  }));
+
+  const tufts = [];
+  for (let x = 0; x < width; x += 2 + Math.floor(rnd() * 5)) tufts.push({ x, h: 1 + Math.floor(rnd() * 4), phase: rnd() * 6 });
+  const flowers = Array.from({ length: Math.ceil(width / 14) }, () => ({
+    x: Math.floor(rnd() * width), h: 2 + Math.floor(rnd() * 4), c: C.flowers[Math.floor(rnd() * C.flowers.length)], phase: rnd() * 6,
+  }));
+  const mushrooms = Array.from({ length: Math.ceil(width / 90) }, () => ({ x: Math.floor(rnd() * width), big: rnd() < 0.4 }));
+  const pebbles = Array.from({ length: Math.ceil(width / 4) }, () => ({
+    x: Math.floor(rnd() * width), y: GROUND_Y + 4 + Math.floor(rnd() * (H - GROUND_Y - 4)),
+  }));
+
+  // Sky bands, light beams and the far and mid layers. They move slower than the camera.
   k.add([k.z(-100), {
     draw() {
+      const t = k.time();
       const camX = k.getCamPos().x - 160;
-      k.drawRect({ pos: k.vec2(camX - 10, 0), width: 340, height: H, color: col(C.void) });
-      for (const p of pools) {
-        k.drawCircle({ pos: k.vec2(p.x + camX * 0.6, p.y), radius: p.r, color: col(C.glow), opacity: 0.035 });
+      const band = Math.ceil(H / C.sky.length);
+      C.sky.forEach((c, i) => k.drawRect({ pos: k.vec2(camX - 10, i * band), width: 340, height: band + 1, color: col(c) }));
+      for (const b of beams) {
+        const x = b.x + camX * 0.7;
+        const o = 0.05 + 0.025 * Math.sin(t * 0.6 + b.phase);
+        k.drawPolygon({
+          pts: [k.vec2(x, CEILING_Y - 10), k.vec2(x + b.w, CEILING_Y - 10), k.vec2(x + b.w + 46, GROUND_Y), k.vec2(x + 30, GROUND_Y)],
+          color: col(C.beam), opacity: o,
+        });
       }
-      for (const r of far) {
-        k.drawRect({ pos: k.vec2(r.x + camX * 0.6, r.top), width: r.w, height: GROUND_Y - r.top, color: col(C.far) });
+      for (const tr of trunks) {
+        k.drawRect({ pos: k.vec2(tr.x + camX * 0.6, CEILING_Y), width: tr.w, height: GROUND_Y - CEILING_Y, color: col(C.far) });
       }
-      for (const r of mid) {
-        k.drawRect({ pos: k.vec2(r.x + camX * 0.3, r.top + 10), width: r.w * 0.7, height: GROUND_Y - r.top, color: col(C.mid) });
-        k.drawRect({ pos: k.vec2(r.x + camX * 0.3, r.top + 10), width: 1, height: GROUND_Y - r.top, color: col(C.near) });
+      for (const b of far) {
+        k.drawCircle({ pos: k.vec2(b.x + camX * 0.6, b.y), radius: b.r, color: col(C.far) });
+        k.drawCircle({ pos: k.vec2(b.x + camX * 0.6 - b.r * 0.3, b.y - b.r * 0.35), radius: b.r * 0.45, color: col(C.farHi), opacity: 0.6 });
+      }
+      for (const b of mid) {
+        k.drawCircle({ pos: k.vec2(b.x + camX * 0.3, b.y), radius: b.r, color: col(C.mid) });
+        k.drawCircle({ pos: k.vec2(b.x + camX * 0.3 - b.r * 0.3, b.y - b.r * 0.4), radius: b.r * 0.4, color: col(C.midHi), opacity: 0.7 });
       }
     },
   }]);
 
-  // Ceiling, hanging roots and floor, in front of the walls.
+  // Leaf canopy, hanging vines and the grassy floor, in front of the back layers.
   k.add([k.z(-50), {
     draw() {
       const t = k.time();
-      k.drawRect({ pos: k.vec2(-10, 0), width: width + 20, height: CEILING_Y - 8, color: col(C.rock) });
-      for (const s of stalactites) {
-        k.drawPolygon({
-          pts: [k.vec2(s.x, CEILING_Y - 9), k.vec2(s.x + s.w, CEILING_Y - 9), k.vec2(s.x + s.w / 2, CEILING_Y - 9 + s.h)],
-          color: col(C.rock),
-        });
+      k.drawRect({ pos: k.vec2(-10, 0), width: width + 20, height: CEILING_Y - 8, color: col(C.canopy) });
+      for (const l of deep) k.drawCircle({ pos: k.vec2(l.x, l.y), radius: l.r, color: col(l.c) });
+      for (const l of leaves) {
+        k.drawCircle({ pos: k.vec2(l.x, CEILING_Y - 10 + l.dy), radius: l.r, color: col(C.canopyLeaf) });
+        k.drawRect({ pos: k.vec2(l.x - 1, CEILING_Y - 12 + l.dy - l.r * 0.4), width: 2, height: 1, color: col(C.canopyHi) });
       }
-      k.drawRect({ pos: k.vec2(-10, CEILING_Y - 9), width: width + 20, height: 1, color: col(C.rockEdge), opacity: 0.5 });
-      for (const r of roots) {
-        const sway = Math.sin(t * 0.8 + r.phase) * 1.5;
-        k.drawLine({ p1: k.vec2(r.x, CEILING_Y - 8), p2: k.vec2(r.x + sway, CEILING_Y - 8 + r.len), width: 1, color: col(C.near) });
+      for (const v of vines) {
+        const sway = Math.sin(t * 0.9 + v.phase) * 1.5;
+        const x0 = v.x;
+        const y0 = CEILING_Y - 8;
+        k.drawLine({ p1: k.vec2(x0, y0), p2: k.vec2(x0 + sway, y0 + v.len), width: 1, color: col(C.vine) });
+        for (let y = 4; y < v.len; y += 5) {
+          const lx = Math.round(x0 + (sway * y) / v.len) + ((y / 5) % 2 ? 1 : -2);
+          k.drawRect({ pos: k.vec2(lx, y0 + y), width: 2, height: 1, color: col(C.vineLeaf) });
+        }
+        if (v.bud) k.drawRect({ pos: k.vec2(Math.round(x0 + sway) - 1, y0 + v.len), width: 2, height: 2, color: col(v.bud) });
       }
-      // Floor, with openings for the gaps.
+
+      // Soil and grass, with openings for the gaps.
       for (let x = -10; x < width + 10; x++) {
         if (inGap(x)) continue;
-        k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: H - GROUND_Y, color: col(C.floor) });
+        k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: H - GROUND_Y, color: col(x % 9 < 5 ? C.soil : C.soil2) });
+        k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: 2, color: col(C.grass) });
+        k.drawRect({ pos: k.vec2(x, GROUND_Y + 2), width: 1, height: (x * 7) % 3 === 0 ? 2 : 1, color: col(C.grass2) });
       }
-      for (const [a, b] of [[-10, width + 10]]) {
-        for (let x = a; x < b; x += 1) {
-          if (inGap(x)) continue;
-          k.drawRect({ pos: k.vec2(x, GROUND_Y), width: 1, height: 1, color: col(C.floorTop) });
-          k.drawRect({ pos: k.vec2(x, GROUND_Y + 1), width: 1, height: 1, color: col(C.floorTop2) });
-        }
+      for (const p of pebbles) {
+        if (!inGap(p.x)) k.drawRect({ pos: k.vec2(p.x, p.y), width: 1, height: 1, color: col(C.pebble) });
       }
-      for (const f of flecks) {
-        if (!inGap(f.x)) k.drawRect({ pos: k.vec2(f.x, f.y), width: 1, height: 1, color: col(C.fleck) });
+      for (const tf of tufts) {
+        if (inGap(tf.x)) continue;
+        const lean = Math.round(Math.sin(t * 1.4 + tf.phase) * 0.7);
+        k.drawRect({ pos: k.vec2(tf.x, GROUND_Y - tf.h), width: 1, height: tf.h, color: col(C.grass2) });
+        k.drawRect({ pos: k.vec2(tf.x + lean, GROUND_Y - tf.h - 1), width: 1, height: 1, color: col(C.grass) });
+      }
+      for (const m of mushrooms) {
+        if (inGap(m.x)) continue;
+        const h = m.big ? 5 : 3;
+        k.drawCircle({ pos: k.vec2(m.x + 1, GROUND_Y - h), radius: 8, color: col(C.mushCap), opacity: 0.08 + 0.04 * Math.sin(t * 2 + m.x) });
+        k.drawRect({ pos: k.vec2(m.x, GROUND_Y - h), width: 2, height: h, color: col(C.mushStem) });
+        k.drawRect({ pos: k.vec2(m.x - (m.big ? 2 : 1), GROUND_Y - h - 2), width: m.big ? 6 : 4, height: 2, color: col(C.mushCap) });
+        k.drawRect({ pos: k.vec2(m.x - (m.big ? 1 : 0), GROUND_Y - h - 3), width: m.big ? 4 : 2, height: 1, color: col(C.mushCap) });
+      }
+      for (const f of flowers) {
+        if (inGap(f.x)) continue;
+        const bob = Math.round(Math.sin(t * 1.6 + f.phase) * 0.6);
+        k.drawRect({ pos: k.vec2(f.x, GROUND_Y - f.h), width: 1, height: f.h, color: col(C.grass2) });
+        k.drawRect({ pos: k.vec2(f.x - 1 + bob, GROUND_Y - f.h - 1), width: 3, height: 1, color: col(f.c) });
+        k.drawRect({ pos: k.vec2(f.x + bob, GROUND_Y - f.h - 2), width: 1, height: 3, color: col(f.c) });
+        k.drawRect({ pos: k.vec2(f.x + bob, GROUND_Y - f.h - 1), width: 1, height: 1, color: col('#ffe066') });
       }
       for (const [a, b] of gaps) {
-        k.drawRect({ pos: k.vec2(a, GROUND_Y), width: b - a, height: H - GROUND_Y, color: col('#020309') });
+        k.drawRect({ pos: k.vec2(a, GROUND_Y), width: b - a, height: H - GROUND_Y, color: col('#08130f') });
       }
     },
   }]);
 }
 
-// Drifting fog (behind and in front of the player), light motes and falling dust.
+// Soft mist, fireflies, butterflies and drifting petals.
 export function addAtmosphere(k, { width, seed }) {
   const rnd = seeded(seed + 'air');
   const col = (h) => k.Color.fromHex(h);
   const fogLayer = (n, y0, speed, opacity) => Array.from({ length: n }, () => ({
     x: rnd() * (width + 160) - 80, y: y0 + rnd() * 16, rx: 34 + rnd() * 30, ry: 5 + rnd() * 5, speed, opacity,
   }));
-  const back = fogLayer(Math.ceil(width / 45), 118, 4, 0.05);
-  const front = fogLayer(Math.ceil(width / 70), 138, 9, 0.06);
-  const motes = Array.from({ length: Math.ceil(width / 8) }, () => ({
-    x: rnd() * width, y: CEILING_Y + rnd() * (GROUND_Y - CEILING_Y), v: 2 + rnd() * 5, phase: rnd() * 6,
+  const back = fogLayer(Math.ceil(width / 45), 118, 4, 0.04);
+  const front = fogLayer(Math.ceil(width / 70), 140, 9, 0.04);
+  const flies = Array.from({ length: Math.ceil(width / 14) }, () => ({
+    x: rnd() * width, y: CEILING_Y + 10 + rnd() * (GROUND_Y - CEILING_Y - 14), phase: rnd() * 6, speed: 0.3 + rnd() * 0.6,
+  }));
+  const butterflies = Array.from({ length: Math.max(2, Math.ceil(width / 140)) }, (_, i) => ({
+    x: rnd() * width, y: 70 + rnd() * 60, phase: rnd() * 6, c: ['#ffe066', '#ff8fb8', '#9fdcff'][i % 3],
   }));
 
   const drawFog = (list) => {
@@ -162,22 +229,41 @@ export function addAtmosphere(k, { width, seed }) {
     draw() {
       drawFog(front);
       const t = k.time();
-      const dt = k.dt();
-      for (const m of motes) {
-        m.y -= m.v * dt;
-        if (m.y < CEILING_Y - 6) { m.y = GROUND_Y; m.x = rnd() * width; }
-        const tw = 0.35 + 0.35 * Math.sin(t * 2 + m.phase);
-        k.drawRect({ pos: k.vec2(Math.round(m.x + Math.sin(t * 0.7 + m.phase) * 3), Math.round(m.y)), width: 1, height: 1, color: col(C.mote), opacity: tw });
+      for (const f of flies) {
+        const x = Math.round(f.x + Math.sin(t * f.speed + f.phase) * 10);
+        const y = Math.round(f.y + Math.cos(t * f.speed * 1.3 + f.phase) * 6);
+        const on = Math.max(0, Math.sin(t * 1.7 + f.phase * 3));
+        if (on < 0.05) continue;
+        k.drawCircle({ pos: k.vec2(x, y), radius: 3, color: col(C.firefly), opacity: 0.12 * on });
+        k.drawRect({ pos: k.vec2(x, y), width: 1, height: 1, color: col(C.firefly), opacity: on });
+      }
+      for (const b of butterflies) {
+        b.x += Math.sin(t * 0.5 + b.phase) * 0.35 + 0.12;
+        if (b.x > width + 10) b.x = -10;
+        const y = Math.round(b.y + Math.sin(t * 2.2 + b.phase) * 8);
+        const x = Math.round(b.x);
+        const open = Math.sin(t * 14 + b.phase) > 0;
+        if (open) {
+          k.drawRect({ pos: k.vec2(x - 2, y - 1), width: 2, height: 2, color: col(b.c) });
+          k.drawRect({ pos: k.vec2(x + 1, y - 1), width: 2, height: 2, color: col(b.c) });
+        } else {
+          k.drawRect({ pos: k.vec2(x - 1, y - 2), width: 1, height: 2, color: col(b.c) });
+          k.drawRect({ pos: k.vec2(x + 1, y - 2), width: 1, height: 2, color: col(b.c) });
+        }
+        k.drawRect({ pos: k.vec2(x, y - 1), width: 1, height: 2, color: col('#3b2a1e') });
       }
     },
   }]);
 
-  // A speck of dust falls from the ceiling now and then.
-  k.loop(0.45, () => {
+  // A petal or leaf drifts down from the canopy now and then.
+  k.loop(0.5, () => {
     const x = rnd() * width;
+    const c = C.petals[Math.floor(rnd() * C.petals.length)];
+    const phase = rnd() * 6;
     k.add([
-      k.rect(1, 1), k.pos(x, CEILING_Y - 6), k.color(col('#5d6b8a')), k.opacity(0.8),
-      k.lifespan(2.2, { fade: 0.8 }), k.z(-5), k.move(k.vec2(0.15, 1), 26),
+      k.rect(rnd() < 0.5 ? 2 : 1, 1), k.pos(x, CEILING_Y - 6), k.color(col(c)), k.opacity(0.9),
+      k.lifespan(4.5, { fade: 1 }), k.z(-5),
+      { update() { this.pos.y += 14 * k.dt(); this.pos.x += Math.sin(k.time() * 2 + phase) * 10 * k.dt(); } },
     ]);
   });
 }

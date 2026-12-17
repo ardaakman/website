@@ -55,7 +55,7 @@ async function boot() {
 
   const k = kaplay({
     canvas, width: W, height: H, scale: 1, pixelDensity: 1, crisp: true,
-    background: [8, 11, 20], global: false, debug: false, focus: true, maxFPS: 60,
+    background: [15, 47, 46], global: false, debug: false, focus: true, maxFPS: 60,
   });
   fit();
   addEventListener('resize', fit);
@@ -164,7 +164,7 @@ async function boot() {
         k.add([k.z(-8), {
           draw() {
             const pulse = 0.5 + 0.5 * Math.sin(k.time() * 2 + t.x);
-            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 16 + glow.level * 6, color: col('#9fd8ff'), opacity: 0.05 + 0.04 * pulse + glow.level * 0.12 });
+            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 16 + glow.level * 6, color: col('#ffe9a8'), opacity: 0.05 + 0.04 * pulse + glow.level * 0.12 });
           },
         }]);
         const s = k.add([k.sprite('tablet', { frame: 0 }), k.pos(cx, GROUND_Y), k.anchor('bot'), k.z(-6)]);
@@ -177,8 +177,8 @@ async function boot() {
         k.add([k.z(-5), {
           draw() {
             if (c.hidden) return;
-            k.drawLine({ p1: k.vec2(cx, CEILING_Y - 9), p2: k.vec2(cx + Math.sin(c.angle * Math.PI / 180) * -chainLen, t.y), width: 1, color: col('#323b55') });
-            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 9 + Math.sin(k.time() * 3 + t.x) * 1.5, color: col('#7fb7e6'), opacity: 0.12 });
+            k.drawLine({ p1: k.vec2(cx, CEILING_Y - 9), p2: k.vec2(cx + Math.sin(c.angle * Math.PI / 180) * -chainLen, t.y), width: 1, color: col('#3f9a4c') });
+            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 9 + Math.sin(k.time() * 3 + t.x) * 1.5, color: col('#ff9fcf'), opacity: 0.16 });
           },
         }]);
         c.onUpdate(() => { c.angle = Math.sin(k.time() * 1.3 + t.x) * 4; });
@@ -189,11 +189,11 @@ async function boot() {
         k.add([k.z(-3), {
           draw() {
             for (const dx of [3, t.w - 4]) {
-              for (let y = CEILING_Y - 8; y < l.y; y += 3) k.drawRect({ pos: k.vec2(t.x + dx, y), width: 1, height: 2, color: col('#323b55') });
+              for (let y = CEILING_Y - 8; y < l.y; y += 3) k.drawRect({ pos: k.vec2(t.x + dx, y), width: 1, height: 2, color: col('#a8703f') });
             }
-            k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 4, color: col('#323b55') });
-            k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 1, color: col('#5b6a8c') });
-            k.drawRect({ pos: k.vec2(t.x + t.w / 2 - 2, l.y + 1), width: 4, height: 2, color: col('#9fd8ff'), opacity: 0.6 + 0.4 * Math.sin(k.time() * 4) });
+            k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 4, color: col('#a8703f') });
+            k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 1, color: col('#d39a5c') });
+            k.drawRect({ pos: k.vec2(t.x + t.w / 2 - 2, l.y + 1), width: 4, height: 2, color: col('#ffe066'), opacity: 0.6 + 0.4 * Math.sin(k.time() * 4) });
           },
         }]);
       } else if (t.kind === 'gate' || t.kind === 'door') {
@@ -203,11 +203,11 @@ async function boot() {
         k.add([k.z(-6), {
           draw() {
             // Faint light inside the opening, and bars that rise as the gate opens.
-            k.drawRect({ pos: k.vec2(t.x + 6, t.y + 6), width: 18, height: t.h - 6, color: col('#9fd8ff'), opacity: 0.04 + g.open * 0.12 });
+            k.drawRect({ pos: k.vec2(t.x + 6, t.y + 6), width: 18, height: t.h - 6, color: col('#fff3b0'), opacity: 0.06 + g.open * 0.18 });
             const barH = (t.h - 6) * (1 - g.open * 0.85);
             for (let bx = t.x + 7; bx < t.x + 24; bx += 4) {
-              k.drawRect({ pos: k.vec2(bx, t.y + 6), width: 1, height: barH, color: col('#5b6a8c') });
-              k.drawRect({ pos: k.vec2(bx - 1, t.y + 5 + barH), width: 3, height: 1, color: col('#5b6a8c') });
+              k.drawRect({ pos: k.vec2(bx, t.y + 6), width: 1, height: barH, color: col('#a8703f') });
+              k.drawRect({ pos: k.vec2(bx - 1, t.y + 5 + barH), width: 3, height: 1, color: col('#6e4527') });
             }
           },
         }]);
@@ -218,25 +218,37 @@ async function boot() {
         k.add([k.z(-6), {
           draw() {
             const bob = Math.sin(k.time() * 1.8 + t.x) * 2;
-            k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 18, height: 12, color: col('#2d3650') });
-            k.drawRect({ pos: k.vec2(cx - 11, GROUND_Y - 14), width: 22, height: 3, color: col('#4a5672') });
-            k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 1, height: 12, color: col('#4a5672') });
-            k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 12, color: col('#9fd8ff'), opacity: 0.08 });
-            k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 4, color: col('#7fb7e6') });
-            k.drawCircle({ pos: k.vec2(cx - 1, GROUND_Y - 27 + bob), radius: 2, color: col('#e6f6ff') });
+            k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 18, height: 12, color: col('#647a66') });
+            k.drawRect({ pos: k.vec2(cx - 11, GROUND_Y - 14), width: 22, height: 3, color: col('#7fd16a') });
+            k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 1, height: 12, color: col('#8fa38a') });
+            k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 12, color: col('#ffe9a8'), opacity: 0.14 });
+            k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 4, color: col('#ffcf6b') });
+            k.drawCircle({ pos: k.vec2(cx - 1, GROUND_Y - 27 + bob), radius: 2, color: col('#fff6d6') });
           },
         }]);
         objs[t.id] = {};
       } else if (t.kind === 'engraving') {
+        // A wooden notice board on two posts, with nothing pinned to it yet.
         k.add([k.z(-6), {
           draw() {
-            k.drawRect({ pos: k.vec2(t.x - 2, t.y - 3), width: t.w + 4, height: 3, color: col('#4a5672') });
-            k.drawRect({ pos: k.vec2(t.x, t.y), width: t.w, height: t.h, color: col('#1b2134') });
-            k.drawRect({ pos: k.vec2(t.x, t.y), width: 1, height: t.h, color: col('#2d3650') });
-            k.drawRect({ pos: k.vec2(t.x + t.w - 1, t.y), width: 1, height: t.h, color: col('#0e121d') });
-            for (let i = 0; i < 4; i++) {
-              k.drawRect({ pos: k.vec2(t.x + 6, t.y + 6 + i * 5), width: t.w - 12 - (i % 2) * 10, height: 1, color: col('#323b55') });
+            const top = t.y - 4;
+            const bh = 26;
+            for (const px of [t.x + 6, t.x + t.w - 9]) {
+              k.drawRect({ pos: k.vec2(px, top + bh), width: 3, height: GROUND_Y - top - bh, color: col('#6e4527') });
+              k.drawRect({ pos: k.vec2(px, top + bh), width: 1, height: GROUND_Y - top - bh, color: col('#a8703f') });
             }
+            k.drawRect({ pos: k.vec2(t.x, top), width: t.w, height: bh, color: col('#6e4527') });
+            k.drawRect({ pos: k.vec2(t.x + 1, top + 1), width: t.w - 2, height: bh - 2, color: col('#a8703f') });
+            k.drawRect({ pos: k.vec2(t.x + 4, top + 4), width: t.w - 8, height: bh - 8, color: col('#f6e6b8') });
+            for (let i = 0; i < 3; i++) {
+              k.drawRect({ pos: k.vec2(t.x + 8, top + 8 + i * 4), width: t.w - 16 - (i % 2) * 12, height: 1, color: col('#d8c597') });
+            }
+            k.drawRect({ pos: k.vec2(t.x - 2, top - 2), width: t.w + 4, height: 2, color: col('#d39a5c') });
+            for (let x = t.x - 2; x < t.x + t.w + 2; x += 4) {
+              k.drawRect({ pos: k.vec2(x, top - 4 + (x % 3)), width: 3, height: 2, color: col(x % 8 ? '#3f9a4c' : '#7fd16a') });
+            }
+            k.drawRect({ pos: k.vec2(t.x + t.w - 8, top - 6), width: 3, height: 3, color: col('#ff8fb8') });
+            k.drawRect({ pos: k.vec2(t.x + t.w - 7, top - 5), width: 1, height: 1, color: col('#ffe066') });
           },
         }]);
         objs[t.id] = {};
@@ -257,7 +269,7 @@ async function boot() {
         draw() {
           const a = (l.angle * Math.PI) / 180;
           const end = k.vec2(lx - Math.sin(a) * len, CEILING_Y - 9 + Math.cos(a) * len);
-          k.drawLine({ p1: k.vec2(lx, CEILING_Y - 9), p2: end, width: 1, color: col('#323b55') });
+          k.drawLine({ p1: k.vec2(lx, CEILING_Y - 9), p2: end, width: 1, color: col('#6e4527') });
           l.pos = end;
           const fl = 1 + Math.sin(k.time() * 13 + phase) * 0.08 + (l.frame ? -0.1 : 0);
           k.drawCircle({ pos: end.add(0, 5), radius: 14 * fl, color: col('#f2c46b'), opacity: 0.07 });
@@ -295,7 +307,7 @@ async function boot() {
     let leaving = false;
 
     const color = (h) => k.color(col(h));
-    function puff(pos, n, { spread = 30, up = 12, life = 0.45, c = '#6b7896' } = {}) {
+    function puff(pos, n, { spread = 30, up = 12, life = 0.45, c = '#9bc48a' } = {}) {
       for (let i = 0; i < n; i++) {
         const vel = k.vec2((Math.random() - 0.5) * spread * 2, -Math.random() * up);
         k.add([k.rect(1, 1), k.pos(pos), color(c), k.opacity(0.9), k.lifespan(life, { fade: life * 0.6 }), k.z(11), {
@@ -307,13 +319,13 @@ async function boot() {
       for (let i = 0; i < 14; i++) {
         const vel = k.vec2((Math.random() - 0.5) * 140, -40 - Math.random() * 90);
         const size = Math.random() < 0.3 ? 2 : 1;
-        k.add([k.rect(size, size), k.pos(pos), color(['#7fb7e6', '#3f6f9e', '#e6f6ff'][i % 3]), k.opacity(1),
+        k.add([k.rect(size, size), k.pos(pos), color(['#ff9fcf', '#c0508f', '#ffd6ea'][i % 3]), k.opacity(1),
           k.lifespan(0.9, { fade: 0.4 }), k.z(12), {
             update() { this.pos = this.pos.add(vel.scale(k.dt())); vel.y += 300 * k.dt(); },
           }]);
       }
     }
-    function ring(pos, c = '#9fd8ff') {
+    function ring(pos, c = '#fff3c4') {
       const r = { v: 2, o: 0.8 };
       const o = k.add([k.z(9), { draw() { k.drawCircle({ pos, radius: r.v, fill: false, outline: { width: 1, color: col(c) }, opacity: r.o }); } }]);
       k.tween(0, 1, 0.8, (p) => { r.v = 2 + p * 26; r.o = 0.8 * (1 - p); }, k.easings.easeOutQuad).onEnd(() => o.destroy());
@@ -398,7 +410,7 @@ async function boot() {
         player.pos = k.vec2(t.x + t.w / 2, t.y + 4);
         player.play('sit');
         ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8));
-        k.wait(0.25, () => ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8), '#f2c46b'));
+        k.wait(0.25, () => ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8), '#ff8fb8'));
         show({
           title: 'rest',
           html: `<p>${content.hello.text}</p><p class="links"><a href="${content.hello.url}" target="_blank" rel="noopener">${content.hello.label} ↗</a></p>`,
@@ -517,7 +529,7 @@ async function boot() {
       if (t) {
         const rect = canvas.getBoundingClientRect();
         const stage = canvas.parentElement.getBoundingClientRect();
-        const top = t.kind === 'crystal' ? t.y + t.h + 26 : t.kind === 'engraving' ? t.y - 8 : t.kind === 'lift' ? GROUND_Y - 24 : t.y - 4;
+        const top = t.kind === 'crystal' ? t.y + t.h + 26 : t.kind === 'engraving' ? t.y - 12 : t.kind === 'lift' ? GROUND_Y - 24 : t.y - 4;
         hint.style.left = `${rect.left - stage.left + (t.x + t.w / 2 - (camX - W / 2)) * scale}px`;
         hint.style.top = `${rect.top - stage.top + top * scale}px`;
         hint.textContent = hintFor(t);

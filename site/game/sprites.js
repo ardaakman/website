@@ -2,25 +2,34 @@
 // The character is original: a small dark cloak with a pale mask and two short horns.
 
 export const PALETTE = {
-  k: '#06080f', // outline / deepest shadow
-  c: '#232b40', // cloak
-  d: '#161c2c', // cloak shadow
-  l: '#0e121d', // legs
-  w: '#e9eff8', // mask
-  s: '#aab6cb', // mask shade
-  e: '#06080f', // eyes
-  h: '#dfe7f3', // horn
-  g: '#9fd8ff', // glow
-  G: '#e6f6ff', // bright glow
-  t: '#4a5672', // stone light
-  T: '#2d3650', // stone
-  u: '#1b2134', // stone dark
-  i: '#5b6a8c', // iron light
-  I: '#323b55', // iron
-  y: '#f2c46b', // lantern flame
-  Y: '#fff1c4', // flame core
-  a: '#7fb7e6', // crystal mid
-  A: '#3f6f9e', // crystal dark
+  k: '#0b1414', // outline / deepest shadow
+  c: '#243a52', // cloak
+  d: '#172839', // cloak shadow
+  l: '#101c26', // legs
+  w: '#f4f6ee', // mask
+  s: '#b9c4b4', // mask shade
+  e: '#0b1414', // eyes
+  h: '#eef1e4', // horn
+  g: '#fff3c4', // glow
+  G: '#ffffff', // bright glow
+  t: '#8fa38a', // mossy stone light
+  T: '#647a66', // mossy stone
+  u: '#3f5246', // mossy stone dark
+  i: '#e0b060', // brass light
+  I: '#9a6b35', // brass
+  y: '#ffcf6b', // lantern flame
+  Y: '#fff6d6', // flame core
+  a: '#ff9fcf', // crystal mid
+  A: '#c0508f', // crystal dark
+  P: '#ffd6ea', // crystal light
+  o: '#a8703f', // wood
+  O: '#6e4527', // wood dark
+  p: '#d39a5c', // wood light
+  q: '#f6e6b8', // parchment
+  v: '#7fd16a', // leaf light
+  V: '#3f9a4c', // leaf
+  f: '#ff8fb8', // pink flower
+  n: '#ffe066', // yellow flower
 };
 
 // ---------- character (12 x 16) ----------
@@ -86,14 +95,14 @@ const crystal = [
   '....ii....',
   '....AA....',
   '...AaaA...',
-  '...AagA...',
-  '..AaagaA..',
+  '...AaPA...',
+  '..AaaPaA..',
   '..AaaGaA..',
-  '.AaaagGaA.',
-  '.AaaaGgaA.',
-  '.AaaaggaA.',
-  '.AaaaagaA.',
-  '..AaaagA..',
+  '.AaaaPGaA.',
+  '.AaaaGPaA.',
+  '.AaaaPPaA.',
+  '.AaaaaPaA.',
+  '..AaaaPA..',
   '..AaaaaA..',
   '...AaaA...',
   '...AaaA...',
@@ -102,47 +111,57 @@ const crystal = [
   '..........',
 ];
 
-// ---------- tablet (22 x 28) ----------
-function tabletFrame(glyph) {
+// ---------- signpost (22 x 28), used for the tablet, stones and steles ----------
+// A wooden board on two posts with a leafy vine and a flower on top. The two frames
+// rustle the leaves and turn the flower.
+function signFrame(f) {
   const rows = [];
   for (let y = 0; y < 28; y++) {
     let row = '';
     for (let x = 0; x < 22; x++) {
-      const cx = x - 10.5;
-      const top = y < 8 ? Math.sqrt(Math.max(0, 64 - (8 - y) ** 2)) : 99;
-      const inside = Math.abs(cx) <= Math.min(top + 2.5, 10.5);
-      if (!inside) { row += '.'; continue; }
-      const border = Math.abs(cx) > Math.min(top + 1.5, 9.5) || y === 27 || (y < 8 && Math.abs(cx) > top + 1.4);
-      if (border) { row += 'u'; continue; }
-      const gl = glyph(x, y);
-      row += gl || ((x + y * 3) % 7 === 0 ? 'u' : x < 6 ? 't' : 'T');
+      let c = '.';
+      const board = y >= 4 && y <= 17 && x >= 1 && x <= 20;
+      const post = y > 17 && (x === 4 || x === 5 || x === 16 || x === 17);
+      if (board) {
+        const edge = y === 4 || y === 17 || x === 1 || x === 20;
+        const paper = y >= 6 && y <= 15 && x >= 4 && x <= 17;
+        const line = paper && [8, 10, 12, 14].includes(y) && x >= 6 && x <= (y === 14 ? 12 : 15);
+        c = edge ? 'O' : line ? 'O' : paper ? 'q' : (x + y) % 4 === 0 ? 'p' : 'o';
+      } else if (post) {
+        c = x === 4 || x === 16 ? 'o' : 'O';
+      }
+      // Grass at the foot of the posts.
+      if (y >= 26 && [2, 3, 6, 7, 14, 15, 18, 19].includes(x) && (y === 27 || (x + f) % 2 === 0)) c = y === 27 ? 'V' : 'v';
+      row += c;
     }
     rows.push(row);
   }
+  // Vine along the top edge, with a flower.
+  const vine = f ? ['..vV.VvV..vVv.Vv.vV...', '.VvvVvVvvVVvvVvvVvvV..', '..V..v...V....v..V....', '.........v.......V....']
+    : ['...vVv.Vv.vVv..VvV.v..', '.VvvVvVvvVVvvVvvVvvV..', '...V...v...V...v...V..', '......V......v........'];
+  for (let y = 0; y < 4; y++) {
+    rows[y + 2] = [...rows[y + 2]].map((ch, x) => (vine[y][x] !== '.' ? vine[y][x] : ch)).join('');
+  }
+  const flower = f ? ['..f..', '.fnf.', '..f..'] : ['.f.f.', '..n..', '.f.f.'];
+  for (let y = 0; y < 3; y++) {
+    rows[y] = [...rows[y]].map((ch, x) => (x >= 15 && x < 20 && flower[y][x - 15] !== '.' ? flower[y][x - 15] : ch)).join('');
+  }
   return rows;
 }
-// A simple carved figure: a mask with horns, and lines of text below.
-const carve = (bright) => (x, y) => {
-  const g = bright ? 'G' : 'g';
-  if ((y === 5 || y === 6) && (x === 8 || x === 13)) return g; // horns
-  if (y >= 7 && y <= 10 && x >= 9 && x <= 12) return (y === 8 && (x === 10 || x === 11)) ? 'u' : g;
-  if ([14, 17, 20, 23].includes(y) && x >= 5 && x <= 16 && (x + y) % 5 !== 0) return g;
-  return null;
-};
-const tablet = [tabletFrame(carve(false)), tabletFrame(carve(true))];
+const tablet = [signFrame(0), signFrame(1)];
 
 // ---------- bench (30 x 10) ----------
 const bench = [
-  '..iiiiiiiiiiiiiiiiiiiiiiiiii..',
-  '.iIIIIIIIIIIIIIIIIIIIIIIIIIIi.',
-  '..I.I.I.I.I.I.I.I.I.I.I.I.I...',
-  '.iiiiiiiiiiiiiiiiiiiiiiiiiiii.',
-  'iIIIIIIIIIIIIIIIIIIIIIIIIIIIIi',
-  '.II.......................II..',
-  '.I.I.....................I.I..',
-  '.I..I...................I..I..',
-  '.I...I.................I...I..',
-  'II....I...............I....II.',
+  '..pppppppppppppppppppppppppp..',
+  '.oooooooooooooooooooooooooooo.',
+  '..O.......................O...',
+  '.pppppppppppppppppppppppppppp.',
+  'oooooooooooooooooooooooooooooo',
+  '.OO.......................OO..',
+  '.Oo.......................Oo..',
+  '.Oo.......................Oo..',
+  '.Oo.......................Oo..',
+  'VvVv.....................vVvV.',
 ];
 
 // ---------- lantern (7 x 10) ----------
