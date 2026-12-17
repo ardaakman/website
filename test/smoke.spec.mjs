@@ -123,3 +123,21 @@ test.describe('on a phone', () => {
     await page.waitForURL('**/simple.html');
   });
 });
+
+test('held keys are let go when the window loses focus', async ({ page }) => {
+  await gameReady(page);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForTimeout(100);
+  const x = await page.evaluate(() => window.__game.player.x);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__game.player.x)).toBe(x);
+  await page.keyboard.up('ArrowRight');
+});
+
+test('a failed game load falls back to the simple page', async ({ page }) => {
+  await page.route('**/game/scenery.js', (r) => r.abort());
+  await page.goto('/');
+  await page.waitForURL('**/simple.html');
+});

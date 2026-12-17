@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { parseRoute, roomLayout, hashFor } from '../site/game/rooms.js';
 
 test('parseRoute maps hashes to rooms and anything else to the hub', () => {
@@ -28,7 +30,16 @@ test('an empty blog room shows an engraving', () => {
   assert.equal(l.things[0].kind, 'engraving');
 });
 
-test('build-blog writes posts.json', () => {
-  execFileSync('node', ['build-blog.js']);
-  assert.deepEqual(JSON.parse(readFileSync('site/blog/posts.json', 'utf8')), []);
+test('build-blog writes posts.json with one entry per post', () => {
+  // Build in a temp copy so the real site/blog and content/blog are never touched.
+  const dir = mkdtempSync(join(tmpdir(), 'blog-'));
+  copyFileSync('build-blog.js', join(dir, 'build-blog.js'));
+  mkdirSync(join(dir, 'content', 'blog', 'notes'), { recursive: true });
+  writeFileSync(join(dir, 'content', 'blog', 'a.md'), '---\ntitle: A\n---\nhi\n');
+  writeFileSync(join(dir, 'content', 'blog', 'notes', 'b.md'), '---\ntitle: B\ndate: 2026-12-01\n---\nhi\n');
+  execFileSync('node', [join(dir, 'build-blog.js')]);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'site', 'blog', 'posts.json'), 'utf8')), [
+    { title: 'B', date: '2026-12-01', url: '/blog/notes/b.html' },
+    { title: 'A', date: '', url: '/blog/a.html' },
+  ]);
 });

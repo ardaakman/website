@@ -11,7 +11,8 @@ const mode = initialMode({
 if (mode === 'simple') {
   location.replace('/simple.html');
 } else {
-  boot();
+  // If any part of the game fails to load, show the simple page instead of a blank one.
+  boot().catch(() => location.replace('/simple.html'));
 }
 
 async function boot() {
@@ -547,6 +548,15 @@ async function boot() {
     }
   });
   document.getElementById('stage').addEventListener('mousedown', () => setTimeout(() => canvas.focus()));
+
+  // Kaplay hears keys only on the canvas. When the page loses focus (for example a crystal
+  // opened a new tab), the key-up goes elsewhere; release every game key so none stays held.
+  const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x', 'a', 'd'];
+  const releaseKeys = () => {
+    for (const key of GAME_KEYS) canvas.dispatchEvent(new KeyboardEvent('keyup', { key }));
+  };
+  addEventListener('blur', releaseKeys);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
 
   addEventListener('hashchange', route);
   // Coming back with the back button from a blog post: clear the fade and rebuild the room.
