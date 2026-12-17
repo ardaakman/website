@@ -7,7 +7,7 @@
   "private": true,
   "scripts": {
     "build": "node build-blog.js",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "smoke": "playwright test"
   }
 }
