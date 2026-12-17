@@ -533,6 +533,15 @@ function writeTree(node) {
   }
 }
 
+function flattenPosts(node) {
+  const own = node.posts.map((p) => ({
+    title: p.title,
+    date: p.date,
+    url: '/blog/' + [...p.segments, p.slug + '.html'].map(encodeURIComponent).join('/'),
+  }));
+  return own.concat(...node.dirs.map(flattenPosts));
+}
+
 function build() {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
 
@@ -541,6 +550,8 @@ function build() {
     : { name: 'blog', segments: [], dirs: [], posts: [], count: 0 };
 
   writeTree(tree);
+  // Flat post list for the game homepage's blog room, newest first.
+  fs.writeFileSync(path.join(OUT_DIR, 'posts.json'), JSON.stringify(flattenPosts(tree).sort((a, b) => (b.date || '').localeCompare(a.date || '')), null, 2) + '\n');
   console.log(`Built ${tree.count} post(s) -> site/blog/`);
 }
 

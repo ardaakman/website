@@ -1,0 +1,27 @@
+// Site text, copied from the simple page. Bio items are HTML.
+export const content = {
+  bio: [
+    'I build backend systems, infrastructure, and developer tooling.',
+    'Currently at <a href="https://thundercompute.com" target="_blank" rel="noopener">Thunder Compute</a>. Previously a founding engineer at <strong>Delve (YC&nbsp;W24)</strong> and a backend engineer at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a>. Studied CS at Berkeley.',
+    "I like history a lot — <em>The Crusades Through Arab Eyes</em> is one of my favorite books. I ponder a bunch, and lately I've been looking more into robots.",
+    'Reach out if you want to chat, or if you have good learning sources in robotics. Feel free to <a href="https://x.com/arda_akmann" target="_blank" rel="noopener">DM me on Twitter</a>.',
+  ],
+  projects: [
+    {
+      name: 'sf court map',
+      url: 'https://sf-court-map.netlify.app',
+      source: 'https://github.com/ardaakman/sf-court-map',
+      blurb: 'was irritated that booking a tennis court in sf means scrolling a list with no map, so I built a small ui around it.',
+    },
+  ],
+  links: [
+    { id: 'github', label: 'github', url: 'https://github.com/ardaakman' },
+    { id: 'linkedin', label: 'linkedin', url: 'https://www.linkedin.com/in/arda-akman/' },
+    { id: 'twitter', label: 'twitter', url: 'https://x.com/arda_akmann' },
+  ],
+  hello: {
+    text: 'Rest a while. If you want to chat, or have good learning sources in robotics, send me a message.',
+    label: 'DM me on Twitter',
+    url: 'https://x.com/arda_akmann',
+  },
+};
