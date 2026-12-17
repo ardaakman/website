@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOVE, approach, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera } from '../site/game/movement.js';
+import { MOVE, approach, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } from '../site/game/movement.js';
 
 const close = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
 
@@ -82,4 +82,9 @@ test('in the hub the view holds still on the garden, then shifts right to the po
   const one = { x: 160, ahead: 0 };
   followCamera(one, { x: 330, facing: 1, width: 548, dt: 1 / 60, screens: true });
   assert.ok(one.x > 160 && one.x < 300, 'it pans, it does not cut');
+});
+
+test('a jump whose key is already up when it happens is a short hop', () => {
+  assert.equal(jumpSpeed(true), MOVE.jumpV);
+  assert.ok(jumpSpeed(false) < MOVE.jumpV * 0.6);
 });

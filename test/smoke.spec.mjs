@@ -544,12 +544,63 @@ test('a first-time visitor is shown how to walk, then how to jump, and never aga
 test('up jumps when there is nothing to open, and WASD moves too', async ({ page }) => {
   await gameReady(page);
   const y0 = await page.evaluate(() => window.__game.player.y);
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.down('ArrowUp'); // held: a full jump (a tap is a short hop)
   await page.waitForFunction((y) => window.__game.player.y < y - 15, y0, { timeout: 2000 });
+  await page.keyboard.up('ArrowUp');
   await page.waitForFunction(() => window.__game.player.y >= 147.5);
   const x0 = await page.evaluate(() => window.__game.player.x);
   await page.keyboard.down('d');
   await page.waitForTimeout(400);
   await page.keyboard.up('d');
   expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
+});
+
+test('a tap of space is a short hop, a held space a full jump', async ({ page }) => {
+  await gameReady(page);
+  const apex = async (hold) => {
+    await page.evaluate(() => { window.__apex = 999; const f = () => { window.__apex = Math.min(window.__apex, window.__game.player.y); requestAnimationFrame(f); }; f(); });
+    if (hold) { await page.keyboard.down('Space'); await page.waitForTimeout(500); await page.keyboard.up('Space'); }
+    else await page.keyboard.press('Space');
+    await page.waitForTimeout(900);
+    return 148 - (await page.evaluate(() => window.__apex));
+  };
+  const tap = await apex(false);
+  const full = await apex(true);
+  expect(tap).toBeLessThan(20);
+  expect(full).toBeGreaterThan(34);
+});
+
+test('the boat hint shows while you stand on the jetty, and on the shore', async ({ page }) => {
+  await gameReady(page);
+  const boat = await thing(page, 'island');
+  await walkTo(page, boat.x - 44);
+  await expect(page.locator('#hint')).toContainText('jump aboard');
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  const back = await page.evaluate(() => window.__game.things.find((t) => t.to === 'hub'));
+  await walkTo(page, back.x + back.w + 40);
+  await expect(page.locator('#hint')).toContainText('jump aboard');
+});
+
+test('the walk tip still shows first when a visit starts in another room', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const exit = await exitOf(page);
+  await walkTo(page, exit.x + exit.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await roomReady(page, 'hub');
+  await expect(page.locator('#tip')).toContainText('walk');
+});
+
+test('the island chest stays open once found', async ({ page }) => {
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  const chest = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'chest'));
+  await walkTo(page, chest.x + chest.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await page.reload();
+  await roomReady(page, 'island');
+  await walkTo(page, chest.x + chest.w / 2);
+  await expect(page.locator('#hint')).toContainText('read the note');
 });

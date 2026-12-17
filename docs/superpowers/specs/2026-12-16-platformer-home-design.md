@@ -88,7 +88,7 @@ Exact palette, sprite shapes, positions, and text box styling.
 
 Research brief (Celeste's public player code, Pittman's "Building a Better Jump", Keren's "Scroll Back", Thorson's "Celeste and Forgiveness", Team Cherry on secrets) drove these changes. Numbers live in `site/game/movement.js` and are unit tested.
 
-- **Jump:** height 40 px, 0.38 s to the top, so gravity 554 and launch speed 211. Falling uses 1.8× gravity, holding jump near the top uses 0.5×, top fall speed 240 px/s. Releasing jump early halves the rise (small hops).
+- **Jump:** height 40 px on paper (about 38.5 px in play: Kaplay's fixed-step physics loses a little), 0.38 s to the top, so gravity 554 and launch speed 211. Falling uses 1.8× gravity, holding jump near the top uses 0.5×, top fall speed 240 px/s. Releasing jump early halves the rise (small hops), and a buffered jump whose key is already up launches at half speed.
 - **Forgiveness:** 0.1 s coyote time and a 0.1 s jump buffer. Up jumps when there is nothing to open, since many people press up to jump.
 - **Running:** 90 px/s, full speed in about 0.09 s, 0.65× control in the air, no skid.
 - **Camera:** wide rooms ease after the traveller (k 8/s) with a 28 px look-ahead, rounded to whole pixels. The hub holds two fixed views instead: the garden, and the pond. It pans right once you pass the signpost (x > 306), and back when you are well into the garden (x < 228). Arda asked for the screen to shift as you reach the end.

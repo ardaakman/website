@@ -80,7 +80,7 @@ async function boot() {
   const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
   const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
-  const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera } = movement;
+  const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
   const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawSignpost, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
@@ -211,11 +211,11 @@ async function boot() {
     const pond = room === 'hub'; // the hub ends in a pond, off the first screen to the right
     const island = room === 'island';
 
-    // In the socials room the walkway ends at SOCIALS_EDGE; left of it is open air where the moth waits.
     if (island) {
       addShore(k, { width, seed: room, shoreX: ISLAND.shoreX });
       addWater(k, { x0: -10, x1: ISLAND.shoreX + 2, seed: room, sunset: true });
     } else {
+      // In the socials room the walkway ends at SOCIALS_EDGE; left of it is open air where the moth waits.
       const gaps = lift ? [[lift.x, lift.x + lift.w]] : room === 'socials' ? [[-20, SOCIALS_EDGE]] : [];
       addCave(k, { width, seed: room, gaps, open: pond ? [[POND.jettyStart, width + 20]] : [], treetop: room === 'socials' });
     }
@@ -364,8 +364,9 @@ async function boot() {
         k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(-6)]);
         objs[t.id] = {};
       } else if (t.kind === 'boat') {
-        // Moored at rest facing out; `x` moves when it sails, the collider stays at the mooring.
-        const o = { x: t.x, bob: 0, dir: room === 'pond' ? 1 : -1, sail: 0 };
+        // Moored facing out to sea; `x` moves when it sails, the collider stays at the mooring.
+        const rest = room === 'hub' ? 1 : -1;
+        const o = { x: t.x, bob: 0, dir: rest, rest, sail: 0 };
         o.body = solid(t.x, t.y, t.w, 4);
         objs[t.id] = o;
         k.add([k.z(-1.5), {
@@ -373,7 +374,7 @@ async function boot() {
           draw() { drawBoat(k, { x: o.x, y: t.y + o.bob, w: t.w, dir: o.dir, sail: o.sail }); },
         }]);
       } else if (t.kind === 'chest') {
-        const o = { open: 0 };
+        const o = { open: found() ? 1 : 0 }; // stays open once found
         objs[t.id] = o;
         k.add([k.z(-6), { draw() { drawChest(k, t, o.open); } }]);
       } else if (t.kind === 'sign') {
@@ -546,7 +547,7 @@ async function boot() {
 
     function doJump() {
       if (tip === 'jump') { tip = null; store('taught', '1'); }
-      player.jump(MOVE.jumpV);
+      player.jump(jumpSpeed(jumpHeld()));
       player.scale = k.vec2(0.8, 1.2);
       k.tween(player.scale, k.vec2(1, 1), 0.12, (v) => { player.scale = v; }, k.easings.easeOutQuad);
       puff(player.pos.add(0, -1), 3, { up: 4 });
@@ -650,6 +651,7 @@ async function boot() {
         await tween(0, 1, 0.45, (s) => { p.pos = k.vec2(from.x + (shore - from.x) * s, from.y + (GROUND_Y - from.y) * s - Math.sin(s * Math.PI) * 16); }, k.easings.linear);
         p.play('idle');
         puff(k.vec2(shore, GROUND_Y - 1), 5);
+        o.dir = o.rest; // with the sail down, it swings round to face out again
         facing = inPond ? -1 : 1;
       }
       player.pos = k.vec2(p.pos.x, GROUND_Y);
@@ -722,7 +724,14 @@ async function boot() {
       let bestD = Infinity;
       for (const t of things) {
         if (t.kind === 'engraving' && Math.abs(player.pos.x - (t.x + t.w / 2)) < 30) return t;
-        const pad = t.kind === 'crystal' ? 8 : t.kind === 'boat' ? 24 : 4;
+        // A boat's hint shows from well back on the jetty or shore, where you stand to jump.
+        if (t.kind === 'boat') {
+          const dry = t.back ? ISLAND.shoreX : POND.jettyEnd;
+          const reach = t.back ? player.pos.x <= dry + 50 && player.pos.x >= t.x : player.pos.x >= dry - 50 && player.pos.x <= t.x + t.w;
+          if (reach) return t;
+          continue;
+        }
+        const pad = t.kind === 'crystal' ? 8 : 4;
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
         if (t.kind === 'crystal' && objs[t.id].sprite.hidden) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
@@ -968,7 +977,7 @@ async function boot() {
       }
 
       // The first-visit tip floats over the traveller's head until it is done.
-      if (tip === 'walk') {
+      if (tip === 'walk' && room === 'hub' && !state.transitioning) {
         tipFrom ??= player.pos.x;
         if (Math.abs(player.pos.x - tipFrom) > 24) tip = 'jump';
       }
@@ -994,6 +1003,7 @@ async function boot() {
     canvas.focus();
     const done = () => {
       if (!live()) return;
+      tipFrom = null; // the walk tip measures from where you can first move in this room
       state.transitioning = false;
       // Report where the arrival left the traveller now, not a frame later.
       G.player.x = player.pos.x;

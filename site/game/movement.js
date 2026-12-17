@@ -40,6 +40,12 @@ export function gravityScale(vy, jumpHeld) {
   return 1;
 }
 
+// Launch speed. A jump whose key is already up when it happens (a quick tap the buffer held on
+// to) is a short hop, the same as letting go early.
+export function jumpSpeed(held) {
+  return held ? MOVE.jumpV : MOVE.jumpV * 0.5;
+}
+
 // Coyote time and the jump buffer, as two countdowns.
 export function createJump() {
   return { coyote: 0, buffer: 0 };
