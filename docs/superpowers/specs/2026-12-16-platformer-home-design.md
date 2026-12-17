@@ -30,9 +30,10 @@ This is not a game with levels. It is a playful layout of the same content.
 - Palette: deep teal-green sky bands (#0f2f2e → #1d5240), leaf greens (#3f9a4c, #7fd16a), warm wood
   (#a8703f) and parchment (#f6e6b8), lantern gold (#ffcf6b), pink crystals (#ff9fcf) and small flower
   accents (pink, yellow, white, sky blue).
-- The character is original and blocky, in the spirit of Minecraft's Steve but not a copy: square
-  head with dark hair and a pixel face, coral hoodie, dark trousers. (Revised 2026-12-17: the first
-  cut was a horned mask that looked like a Hollow Knight copy.)
+- The character is an original small traveller: dark hair, a red scarf whose end flutters behind,
+  navy tunic, outlined like the rest of the art. (Revised 2026-12-17: a horned-mask figure looked
+  like a Hollow Knight copy; a blocky Steve-style figure looked out of place. Arda picked this one
+  from four drawn options.)
 - Leaf canopy with hanging vines and buds, grassy floor with flowers and glowing mushrooms, round
   bushes and tree trunks in parallax, sunbeams, brass lanterns on ropes. Wooden signposts, not stone
   tablets (stones in a row read as graves).
@@ -46,10 +47,15 @@ used.
 | Hub entrance | Key in | Room | Address | Way out (left end of the room) | Contents |
 |---|---|---|---|---|---|
 | Wooden door in a tree stump | ↑ | About | `/#/about` | the same door, ↑ | one signpost per bio paragraph; ↑ reads it |
-| Rope ladder up into the canopy | ↑ | Socials | `/#/socials` | the ladder down through a hole in the walkway, ↓ | treetop walkway; 3 crystals (GitHub, LinkedIn, Twitter) struck with X open the link; bench ↑ "say hi" |
+| Giant moth hovering in the hub | ↑ | Socials | `/#/socials` | the same moth, waiting over the open air at the walkway edge, flies you back down, ↓ | treetop walkway; 3 crystals (GitHub, LinkedIn, Twitter) struck with X open the link; bench ↑ "say hi" |
 | Lift in a shaft | ↓ | Blog | `/#/blog` | the same lift, back up, ↑ | one signpost per post from `site/blog/posts.json`; ↑ opens the post. No posts: an empty notice board |
 | Mossy stone gate | ↑ | Projects | `/#/projects` | the same gate, ↑ | one shrine per project; ↑ shows blurb + live / source links |
 
+- Garden bugs wander the floor of every room. A strike (x) makes one flinch, flash and get knocked
+  back; three strikes pop it into petals, and it comes back about five seconds later somewhere else.
+  They never hurt the player.
+- A loading screen (title, blinking fireflies, a pixel bar that fills one block per part loaded)
+  covers the page until the first room is ready, shown for at least 0.7 s so it never just flickers.
 - The only way out of a room is its passage. Walking into the left wall does nothing, and esc only
   closes the text box. Browser back and forward still move between rooms.
 - A room is as wide as its contents need; the camera follows the character. New projects or posts
@@ -57,11 +63,11 @@ used.
 - `build-blog.js` also writes `site/blog/posts.json` (`[{title, date, url}]`).
 
 ## Animation list
-Walk cycle (4 frames) with arm swing, a 2-frame climb seen from behind, jump/land squash, dust puffs on land and turn, idle
+Walk cycle (4 frames) with arm swing, a hanging pose for the moth ride, jump/land squash, dust puffs on land and turn, idle
 breathing, strike arc with a short screen shake and hit-stop, blinking fireflies, butterflies, two mist
 layers at different parallax speeds, petals and leaves drifting down from the canopy, flickering lanterns that swing,
 glowing signpost pulse, crystal shard particles; each passage animates both ways (door swings open
-and the character steps through, gate bars rise, lift sinks or rises, ladder climb); bench sit +
+and the character steps through, gate bars rise, lift sinks or rises, the moth carries you up or down); bench sit +
 light pulse, panel fade-in with typewriter text, a faint pulsing glyph above the thing you are near.
 
 ## Layout and controls

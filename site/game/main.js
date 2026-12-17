@@ -11,12 +11,35 @@ const mode = initialMode({
 if (mode === 'simple') {
   location.replace('/simple.html');
 } else {
+  // Show the page (with the loading screen on top) right away.
+  document.body.classList.add('ready');
   // If any part of the game fails to load, show the simple page instead of a blank one.
   boot().catch(() => location.replace('/simple.html'));
 }
 
+// Loading screen: the bar moves one step per part loaded (9 modules, the blog list, the sprites).
+const LOAD_STEPS = 11;
+const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
+const loadStart = performance.now();
+let loaded = 0;
+function loadStep(value) {
+  loaded += 1;
+  const fill = document.getElementById('loading-fill');
+  if (fill) fill.style.width = `${Math.min(100, Math.round((loaded / LOAD_STEPS) * 10) * 10)}%`;
+  return value;
+}
+function hideLoading() {
+  const el = document.getElementById('loading');
+  if (!el || el.classList.contains('done')) return;
+  const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
+  setTimeout(() => {
+    el.classList.add('done');
+    setTimeout(() => { el.hidden = true; }, 500);
+  }, left);
+}
+
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -25,15 +48,16 @@ async function boot() {
     import('./content.js'),
     import('./panel.js'),
     import('./scenery.js'),
-  ]);
+    import('./critters.js'),
+  ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
-  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove } = world;
-  const { parseRoute, hashFor, roomLayout } = rooms;
+  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps } = world;
+  const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
+  const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE } = rooms;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
 
-  document.body.classList.add('ready');
   const canvas = document.getElementById('game');
   const fade = document.getElementById('fade');
   const hint = document.getElementById('hint');
@@ -77,13 +101,14 @@ async function boot() {
   // ---------- shared state ----------
   const state = { panelOpen: false, transitioning: false };
   const linkGate = createGate(800, () => performance.now());
-  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [] });
+  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [] });
   let prevRoom = null;
   let posts = [];
   try {
     const r = await fetch('/blog/posts.json', { cache: 'no-cache' });
     if (r.ok) posts = await r.json();
   } catch { /* no posts file: the blog room shows its empty engraving */ }
+  loadStep();
 
   const col = (h) => k.Color.fromHex(h);
   const ABOUT_TITLES = ['what i do', "where i've been", 'what i like', 'reach out'];
@@ -133,7 +158,9 @@ async function boot() {
     G.things = things;
     const lift = things.find((t) => t.kind === 'lift');
 
-    addCave(k, { width, seed: room, gaps: lift ? [[lift.x, lift.x + lift.w]] : [], treetop: room === 'socials' });
+    // In the socials room the walkway ends at SOCIALS_EDGE; left of it is open air where the moth waits.
+    const gaps = lift ? [[lift.x, lift.x + lift.w]] : room === 'socials' ? [[-20, SOCIALS_EDGE]] : [];
+    addCave(k, { width, seed: room, gaps, treetop: room === 'socials' });
     addAtmosphere(k, { width, seed: room });
 
     // Solid floor, with the lift as its own platform, and side walls.
@@ -143,6 +170,16 @@ async function boot() {
       solid(-20, GROUND_Y, lift.x + 20, 40);
       solid(lift.x + lift.w, GROUND_Y, width - lift.x - lift.w + 20, 40);
       liftBody = solid(lift.x, GROUND_Y, lift.w, 40);
+    } else if (room === 'socials') {
+      solid(SOCIALS_EDGE, GROUND_Y, width - SOCIALS_EDGE + 20, 40);
+      solid(SOCIALS_EDGE - 4, 0, 4, H); // railing at the walkway edge
+      k.add([k.z(-3), {
+        draw() {
+          k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 2, GROUND_Y - 12), width: 2, height: 18, color: col('#6e4527') });
+          k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 2, GROUND_Y - 12), width: 1, height: 18, color: col('#a8703f') });
+          k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 3, GROUND_Y - 13), width: 4, height: 2, color: col('#d39a5c') });
+        },
+      }]);
     } else {
       solid(-20, GROUND_Y, width + 40, 40);
     }
@@ -227,35 +264,21 @@ async function boot() {
             k.drawRect({ pos: k.vec2(t.x + o.x + cols - 3, t.y + 26), width: 2, height: 2, color: col('#e0b060') });
           },
         }]);
-      } else if (t.kind === 'ladder') {
-        objs[t.id] = {};
-        const rail = col('#a8703f');
-        const rung = col('#d39a5c');
-        if (t.to !== 'hub') {
-          // A rope ladder hanging from the canopy.
-          k.add([k.z(-3), {
-            draw() {
-              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, t.y), width: 1, height: t.h, color: rail });
-              for (let y = t.y + 6; y < t.y + t.h; y += 5) k.drawRect({ pos: k.vec2(t.x + 1, y), width: t.w - 2, height: 1, color: rung });
-            },
-          }]);
-        } else {
-          // The top of the ladder pokes out of a hole in the walkway.
-          k.add([k.z(-3), {
-            draw() {
-              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, t.y), width: 1, height: t.h, color: rail });
-              k.drawRect({ pos: k.vec2(t.x + 1, t.y + 2), width: t.w - 2, height: 1, color: rung });
-            },
-          }]);
-          // In front of the player, so someone climbing down disappears into the hole.
-          k.add([k.z(11), {
-            draw() {
-              k.drawRect({ pos: k.vec2(t.x - 2, GROUND_Y), width: t.w + 4, height: H - GROUND_Y, color: col('#08130f') });
-              for (const dx of [1, t.w - 2]) k.drawRect({ pos: k.vec2(t.x + dx, GROUND_Y), width: 1, height: H - GROUND_Y, color: rail });
-              for (let y = GROUND_Y + 4; y < H; y += 5) k.drawRect({ pos: k.vec2(t.x + 1, y), width: t.w - 2, height: 1, color: rung });
-            },
-          }]);
-        }
+      } else if (t.kind === 'moth') {
+        // A big friendly moth hovering in place. While it carries someone, `busy` stops the hover.
+        const home = t.to === 'hub' ? k.vec2(30, GROUND_Y - 26) : k.vec2(t.x + t.w / 2, GROUND_Y - 26);
+        const m = { pos: home.clone(), home, busy: false };
+        objs[t.id] = m;
+        k.add([k.z(9), {
+          draw() {
+            const tt = k.time();
+            if (!m.busy) m.pos = m.home.add(Math.sin(tt * 0.9) * 3, Math.sin(tt * 2.1) * 2);
+            const frame = Math.floor(tt * (m.busy ? 14 : 6)) % 4;
+            const at = k.vec2(Math.round(m.pos.x), Math.round(m.pos.y));
+            k.drawCircle({ pos: at, radius: 14, color: col('#efe4ff'), opacity: 0.1 + 0.04 * Math.sin(tt * 3) });
+            k.drawSprite({ sprite: 'moth', frame, pos: at, anchor: 'center' });
+          },
+        }]);
       } else if (t.kind === 'bench') {
         k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(-6)]);
         objs[t.id] = {};
@@ -323,6 +346,34 @@ async function boot() {
       }]);
     }
 
+    // ---------- garden bugs ----------
+    const critters = [];
+    groundSegments(room, width).forEach(([a, b], si) => {
+      const n = Math.max(1, Math.round((b - a) / 160));
+      for (let i = 0; i < n; i++) {
+        critters.push(makeCritter({ id: `bug-${si}-${i}`, x: a + Math.random() * (b - a), minX: a, maxX: b }));
+      }
+    });
+    G.critters = critters;
+    k.add([k.z(8), {
+      update() {
+        for (const c of critters) {
+          const wasDead = c.dead;
+          stepCritter(c, k.dt());
+          if (wasDead && !c.dead) puff(k.vec2(c.x, GROUND_Y - 3), 6, { c: '#7fd16a', up: 10 });
+        }
+      },
+      draw() {
+        for (const c of critters) {
+          if (c.dead) continue;
+          const flinching = c.flinchFor > 0;
+          const frame = flinching && Math.floor(k.time() * 24) % 2 === 0 ? 2 : Math.floor(k.time() * 6 + c.x * 0.1) % 2;
+          const hop = flinching ? -Math.sin((c.flinchFor / CRITTER.flinch) * Math.PI) * 3 : 0;
+          k.drawSprite({ sprite: 'bug', frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
+        }
+      },
+    }]);
+
     // ---------- the player ----------
     // In a room you arrive through its way out; in the hub, through the entrance of the room you left.
     const entry = room === 'hub' ? things.find((t) => t.to === prevRoom) : things.find((t) => t.to === 'hub');
@@ -381,6 +432,7 @@ async function boot() {
     // with no physics is animated. At the end the player takes the stand-in's place.
     const tween = (from, to, secs, fn, ease = k.easings.easeInOutQuad) => new Promise((res) => k.tween(from, to, secs, fn, ease).onEnd(res));
     const wait = (secs) => new Promise((res) => k.wait(secs, res));
+    const HANG = 21; // from the moth's middle down to the feet of whoever hangs from it
     function standIn(x, y, anim, opacity = 1) {
       player.hidden = true;
       player.paused = true;
@@ -406,15 +458,22 @@ async function boot() {
         p.z = 10;
         await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
         k.shake(1);
-      } else if (t.kind === 'ladder') {
-        // Down from the canopy in the hub, up out of the hole in the socials room.
-        const from = room === 'hub' ? CEILING_Y + 6 : GROUND_Y + 22;
-        p = standIn(cx, from, 'climb', room === 'hub' ? 0 : 1);
-        p.z = room === 'hub' ? 10 : 10.5;
-        tween(p.opacity, 1, 0.25, (v) => { p.opacity = v; });
-        await tween(from, GROUND_Y, room === 'hub' ? 1 : 0.6, (v) => { p.pos.y = v; }, k.easings.linear);
-        p.play('walk');
-        await tween(cx, cx + 16, 0.3, (v) => { p.pos.x = v; }, k.easings.linear);
+      } else if (t.kind === 'moth') {
+        // The moth brings you: down from the canopy in the hub, up from below in the socials room.
+        const m = o;
+        m.busy = true;
+        const startX = room === 'hub' ? m.home.x : m.home.x - 8;
+        m.pos = k.vec2(startX, room === 'hub' ? CEILING_Y - 30 : H + 30);
+        p = standIn(startX, m.pos.y + HANG, 'hang');
+        p.z = 8.5; // behind the moth, so its body covers the hands
+        const ride = p.onUpdate(() => { p.pos = m.pos.add(0, HANG); });
+        if (room !== 'hub') await tween(m.pos.clone(), k.vec2(startX, GROUND_Y - 44), 0.7, (v) => { m.pos = v; }, k.easings.easeOutQuad);
+        const drop = k.vec2(room === 'hub' ? m.home.x + 18 : SOCIALS_EDGE + 12, GROUND_Y - HANG);
+        await tween(m.pos.clone(), drop, room === 'hub' ? 1.1 : 0.5, (v) => { m.pos = v; }, k.easings.easeOutQuad);
+        ride.cancel();
+        p.pos = k.vec2(drop.x, GROUND_Y);
+        p.play('idle');
+        tween(m.pos.clone(), m.home, 0.6, (v) => { m.pos = v; }).then(() => { m.busy = false; });
       }
       player.pos = k.vec2(p.pos.x, GROUND_Y);
       player.vel = k.vec2(0, 0);
@@ -443,17 +502,23 @@ async function boot() {
         const to = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 24;
         tween(GROUND_Y, to, 0.9, (v) => { o.y = v; liftBody.pos.y = v; p.pos.y = v; }, k.easings.easeInQuad);
         await wait(0.5);
-      } else if (t.kind === 'ladder') {
-        p.z = room === 'hub' ? 10 : 10.5;
-        p.play('climb');
-        p.pos.x = cx;
+      } else if (t.kind === 'moth') {
+        const m = o;
+        m.busy = true;
+        p.z = 8.5;
+        p.play('idle');
+        await tween(m.pos.clone(), k.vec2(p.pos.x, p.pos.y - HANG), 0.4, (v) => { m.pos = v; }, k.easings.easeOutQuad);
+        p.play('hang');
+        p.onUpdate(() => { p.pos = m.pos.add(0, HANG); });
         if (room === 'hub') {
-          tween(GROUND_Y, CEILING_Y + 6, 0.9, (v) => { p.pos.y = v; }, k.easings.linear);
-          await wait(0.5);
-          tween(1, 0, 0.3, (v) => { p.opacity = v; });
+          // Up through the canopy.
+          tween(m.pos.clone(), k.vec2(m.pos.x - 10, CEILING_Y - 40), 1.1, (v) => { m.pos = v; }, k.easings.easeInQuad);
+          await wait(0.7);
         } else {
-          tween(GROUND_Y, GROUND_Y + 26, 0.6, (v) => { p.pos.y = v; }, k.easings.linear);
-          await wait(0.4);
+          // Out over the open air, then down out of sight.
+          await tween(m.pos.clone(), k.vec2(m.home.x - 8, m.pos.y - 6), 0.35, (v) => { m.pos = v; });
+          tween(m.pos.clone(), k.vec2(m.home.x - 8, H + 40), 0.8, (v) => { m.pos = v; }, k.easings.easeInQuad);
+          await wait(0.5);
         }
       }
       goRoom(t.to);
@@ -485,7 +550,8 @@ async function boot() {
     const hintTop = (t) => {
       if (t.kind === 'crystal') return t.y + t.h + 26;
       if (t.kind === 'engraving') return t.y - 12;
-      if (t.kind === 'lift' || t.kind === 'ladder') return GROUND_Y - 24;
+      if (t.kind === 'lift') return GROUND_Y - 24;
+      if (t.kind === 'moth') return GROUND_Y - 42;
       return t.y - 4;
     };
 
@@ -546,19 +612,32 @@ async function boot() {
         k.opacity(0.95), k.lifespan(0.16, { fade: 0.06 }), k.z(12),
       ]);
       s.onUpdate(() => { s.pos = player.pos.add(facing * 3, -9); });
-      // Hit box in front of the character, reaching a little upward.
-      const top = player.pos.y - 16;
+      // Hit box in front of the character, from a little above the head down to the ground.
       const x0 = facing > 0 ? player.pos.x - 4 : player.pos.x - 18;
-      const box = { x: x0, y: top - 14, w: 22, h: 28 };
+      const box = { x: x0, y: player.pos.y - 30, w: 22, h: 32 };
       for (const t of things) {
         if (t.kind !== 'crystal') continue;
         const o = objs[t.id];
         if (o.sprite.hidden) continue;
-        const hit = box.x < t.x + t.w && box.x + box.w > t.x && box.y < t.y + t.h && box.y + box.h > t.y;
-        if (!hit) continue;
+        if (!overlaps(box, t)) continue;
         if (!linkGate(t.link)) continue;
         breakCrystal(t, o);
         break;
+      }
+      for (const c of critters) {
+        if (c.dead || !overlaps(box, { x: c.x - 4, y: GROUND_Y - 6, w: 8, h: 6 })) continue;
+        if (!hitCritter(c, facing)) continue;
+        const at = k.vec2(c.x, GROUND_Y - 3);
+        puff(at, 4, { c: '#ffffff', spread: 20, up: 14 });
+        k.debug.timeScale = 0.1;
+        setTimeout(() => { k.debug.timeScale = 1; }, 40);
+        if (c.dead) {
+          // Pop: a burst of petals and a ring.
+          puff(at, 10, { c: '#ff8fb8', spread: 40, up: 30, life: 0.7 });
+          puff(at, 6, { c: '#4aa3c8', spread: 30, up: 20 });
+          ring(at, '#ff8fb8');
+          k.shake(1);
+        }
       }
     }
 
@@ -646,6 +725,7 @@ async function boot() {
     });
 
     G.ready = true;
+    hideLoading();
     setFade(false);
     canvas.focus();
     const done = () => { state.transitioning = false; G.moving = false; };
@@ -685,6 +765,7 @@ async function boot() {
   });
 
   k.onLoad(() => {
+    loadStep();
     G.room = null;
     k.go('world', { room: parseRoute(location.hash) });
   });

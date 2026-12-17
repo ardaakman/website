@@ -2,19 +2,23 @@
 // The character is original: a small dark cloak with a pale mask and two short horns.
 
 export const PALETTE = {
-  k: '#0b1414', // outline / deepest shadow
+  k: '#14181c', // outline / deepest shadow
   H: '#3b2a20', // hair
   j: '#5a4030', // hair light
   S: '#eab890', // skin
   z: '#c98f66', // skin shade
-  W: '#ffffff', // eye white
-  e: '#1d2a44', // eye
-  m: '#9c5a45', // mouth
-  r: '#e8643f', // hoodie
-  R: '#b8462c', // hoodie shade
-  b: '#2f3a56', // trousers
-  B: '#222a40', // trousers shade
-  x: '#f4f1e0', // shoes
+  e: '#14181c', // eyes
+  R: '#d9493a', // scarf
+  r: '#f07a5e', // scarf light
+  U: '#2c3e5c', // tunic
+  m: '#3d5478', // tunic light
+  b: '#3a2a20', // boots
+  W: '#f3e6c8', // moth wing
+  L: '#b9a3d6', // moth wing band
+  E: '#7a5aa8', // moth eye spot
+  F: '#d8c19a', // moth fuzz
+  C: '#4aa3c8', // bug shell
+  D: '#2b6f8f', // bug shell dark
   g: '#fff3c4', // glow
   G: '#ffffff', // bright glow
   t: '#8fa38a', // mossy stone light
@@ -41,74 +45,49 @@ export const PALETTE = {
 };
 
 // ---------- character (12 x 16) ----------
-// A blocky figure: square head, hoodie, trousers. Faces right; the game flips it for left.
+// A small traveller: dark hair, red scarf, navy tunic, outlined like the rest of the art.
+// Faces right; the game flips it for left. The scarf end trails behind and flutters.
 const HEAD = [
-  '..HHHHHHHH..',
-  '..HHHHHHjH..',
-  '..HHSSSSSS..',
-  '..HSSSSSSS..',
-  '..SSSWeSWe..',
-  '..SSSSSSzS..',
-  '..SSSSmmmS..',
-  '..zSSSSSSS..',
+  '...kkkkkk...',
+  '..kHHHHHHk..',
+  '.kHHHHHHjHk.',
+  '.kHHHSSSSHk.',
+  '.kHSSSSSSSk.',
+  '.kSSSSeSSek.',
+  '.kzSSSeSSek.',
+  '..kSSSSSSk..',
 ];
-const TORSO = [
-  '..rrrrrrrr..',
-  '.rRrrrrrrRr.',
-  '.rRrrrrrrRr.',
-  '.rRrRRRRrRr.',
-  '.SS.RRRR.SS.',
-];
-const LEGS = {
-  stand: ['...bbbbbb...', '...bbBbbB...', '...xxxxxx...'],
-  w0: ['...bbbbbb...', '..bbB..bbB..', '.xxx....xxx.'],
-  w1: ['...bbbbbb...', '...bbBbbB...', '...xxx.xxx..'],
-  w2: ['...bbbbbb...', '..Bbb..Bbb..', '.xxx....xxx.'],
-  w3: ['...bbbbbb...', '...Bbb.Bbb..', '..xxx.xxx...'],
+const UECK = '..kRRRRRRk..';
+const SCARF = {
+  low: ['kRRRRRRRRRk.', 'kRkUUUUUUmk.', '.kkUUUUUUmk.'],
+  high: ['kRRRRRRRRRk.', 'RkkUUUUUUmk.', 'k.kUUUUUUmk.'],
 };
-const swing = (front) => [TORSO[0], TORSO[1], TORSO[2], front ? '.rRrRRRRrRSS' : 'SSRrRRRRrRr.', front ? '.SS.RRRR....' : '....RRRR.SS.'];
-const idle0 = [...HEAD, ...TORSO, ...LEGS.stand];
-const idle1 = ['............', ...HEAD, TORSO[0], TORSO[1], TORSO[3], TORSO[4], ...LEGS.stand];
+const HAUDS = { down: '.kSUUUUUUSk.', fwd: '.kUUUUUUUkSk', back: 'kSkUUUUUUk..' };
+const HEM = '..kUUUUUUk..';
+const LEGS = {
+  stand: ['..kbk..kbk..', '..kkk..kkk..'],
+  w0: ['.kbk....kbk.', '.kk......kk.'],
+  w1: ['...kbkkbk...', '...kk..kk...'],
+  tuck: ['...kbbbbk...', '....kkkk....'],
+  spread: ['.kbk....kbk.', 'kk........kk'],
+};
+const body = (scarf, hands, legs) => [...HEAD, UECK, ...SCARF[scarf], hands, HEM, ...LEGS[legs]];
+const idle0 = body('low', HAUDS.down, 'stand');
+const idle1 = ['............', ...HEAD, UECK, SCARF.low[0], SCARF.low[1], HAUDS.down, HEM, ...LEGS.stand];
 const walk = [
-  [...HEAD, ...swing(true), ...LEGS.w0],
-  [...HEAD, ...TORSO, ...LEGS.w1],
-  [...HEAD, ...swing(false), ...LEGS.w2],
-  [...HEAD, ...TORSO, ...LEGS.w3],
+  body('low', HAUDS.fwd, 'w0'),
+  body('high', HAUDS.down, 'w1'),
+  body('low', HAUDS.back, 'w0'),
+  body('high', HAUDS.down, 'w1'),
 ];
-const jump = [
-  ...HEAD.slice(0, 6),
-  'SS' + HEAD[6].slice(2, 10) + 'SS',
-  'rr' + HEAD[7].slice(2, 10) + 'rr',
-  'rrrrrrrrrrrr', '..rRrrrrRr..', '..rrrrrrrr..', '..RRRRRRRR..',
-  '...bbbbbb...', '..bbB..bbB..', '..xxx..xxx..', '............',
-];
-const fall = [
-  ...HEAD,
-  'SrrrrrrrrrrS', '.rrRrrrrRrr.', '..rrrrrrrr..', '..RRRRRRRR..',
-  '...bbbbbb...', '..bbB..bbB..', '.xxx....xxx.', '............',
-];
-const strike = [
-  ...HEAD,
-  '..rrrrrrrr..', '.rRrrrrrrrrr', '.rRrrrrrrrSS', '.rRrRRRR....', '.SS.RRRR....',
-  ...LEGS.w0,
-];
-const sit = [
-  '............', '............', ...HEAD,
-  '..rrrrrrrr..', '.rRrrrrrrRr.', '.SSRRRRRRSS.',
-  '..bbbbbbbbb.', '.........bB.', '.........xx.',
-];
-// Climbing, seen from behind: all hair, arms reaching up in turn.
-const BACK = ['..HHHHHHHH..', '..HHHHHHjH..', '..HHHHHHHH..', '..HHHHHHHH..', '..HHHHHHHH..', '..HHHHHHHH..', '..zHHHHHHz..', '..SSSSSSSS..'];
-const climb = (left) => [
-  left ? '.SS.........' : '.........SS.',
-  left ? '.rr.........' : '.........rr.',
-  ...BACK.slice(0, 6),
-  left ? '.rrrrrrrrrRr' : 'rRrrrrrrrrr.',
-  ...TORSO.slice(1, 4),
-  left ? '....RRRR.SS.' : '.SS.RRRR....',
-  left ? '...bbbbbb...' : '...bbbbbb...',
-  left ? '...bB..bbB..' : '...bbB..bB..',
-  left ? '...xx..xxx..' : '...xxx..xx..',
+const jump = body('high', HAUDS.down, 'tuck');
+const fall = body('high', '.kSUUUUUUSk.', 'spread');
+const strike = [...HEAD, UECK, SCARF.high[0], '.kkUUUUUUmkk', '.kkUUUUUUUSS', '..kUUUUUUk..', HEM, ...LEGS.w0];
+const sit = ['............', '............', ...HEAD, UECK, SCARF.low[0], '.kSUUUUUUSk.', '..kUUUUbbbk.', '.......kbbk.', '.......kkk..'];
+// Hanging from the moth: arms up, feet dangling.
+const hang = [
+  '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kSSSSSSSSk.', UECK,
+  '.kRRRRRRRRk.', '.kUUUUUUUUk.', '..kUUUUUUk..', '...kbkkbk...', '...kbkkbk...', '...kk..kk...',
 ];
 
 // ---------- strike arc (16 x 16), drawn from code ----------
@@ -227,6 +206,57 @@ function lanternFrame(core) {
 }
 const lantern = [lanternFrame('Y'), lanternFrame('y')];
 
+// ---------- moth (22 x 14), drawn from code ----------
+// Two cream wings with a lavender band and eye spots around a fuzzy body. tipY is where the
+// wing tips are: 1 raised, 6 level, 12 lowered.
+function inPoly(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function mothFrame(t) {
+  const W = 22;
+  const H = 16;
+  const wing = (x, y) => {
+    const lx = x < 11 ? x : W - 1 - x;
+    return inPoly(lx + 0.5, y + 0.5, [[10.5, 4], [6, t - 4], [1, t - 3], [0, t], [1, t + 3], [5, t + 5], [10.5, 12]]);
+  };
+  const bodyAt = (x, y) => (x === 10 || x === 11) && y >= 4 && y <= 12;
+  const filled = (x, y) => x >= 0 && x < W && y >= 0 && y < H && (wing(x, y) || bodyAt(x, y));
+  const rows = [];
+  for (let y = 0; y < H; y++) {
+    let row = '';
+    for (let x = 0; x < W; x++) {
+      if (!filled(x, y)) {
+        const antenna = (y === 3 && (x === 9 || x === 12)) || (y === 2 && (x === 8 || x === 13)) || (y === 1 && (x === 7 || x === 14));
+        row += antenna ? 'k' : '.';
+        continue;
+      }
+      const edge = !filled(x - 1, y) || !filled(x + 1, y) || !filled(x, y - 1) || !filled(x, y + 1);
+      if (bodyAt(x, y)) { row += y === 4 || y === 12 ? 'k' : 'F'; continue; }
+      if (edge) { row += 'k'; continue; }
+      const lx = x < 11 ? x : W - 1 - x;
+      row += Math.hypot(lx - 4, y - t) < 1.6 ? 'E' : lx < 3 || Math.hypot(lx - 4, y - t) < 2.6 ? 'L' : 'W';
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+const moth = [mothFrame(3), mothFrame(7), mothFrame(11), mothFrame(7)];
+
+// ---------- garden bug (8 x 6) ----------
+const bug = [
+  ['..kkkk..', '.kCCCCk.', 'kCWCCDDk', 'kCCCDDkk', '.kkkkkek', '.k.k.k..'],
+  ['..kkkk..', '.kCCCCk.', 'kCWCCDDk', 'kCCCDDkk', '.kkkkkek', 'k.k.k...'],
+];
+// A plain white silhouette, flashed when the bug is hit.
+const flash = (f) => f.map((r) => r.replace(/[^.]/g, 'G'));
+const bugFrames = [...bug, flash(bug[0])];
+
 // ---------- link glyphs (7 x 7), shown when a crystal shatters ----------
 const glyphs = {
   github: ['..GGG..', '.GGGGG.', 'GG.G.GG', 'GGGGGGG', 'GGGGGGG', '.G.G.G.', '..G.G..'],
@@ -236,7 +266,7 @@ const glyphs = {
 
 export const SPRITES = {
   player: {
-    frames: [idle0, idle1, ...walk, jump, fall, strike, sit, climb(true), climb(false)],
+    frames: [idle0, idle1, ...walk, jump, fall, strike, sit, hang],
     anims: {
       idle: { from: 0, to: 1, loop: true, speed: 1.6 },
       walk: { from: 2, to: 5, loop: true, speed: 10 },
@@ -244,11 +274,13 @@ export const SPRITES = {
       fall: 7,
       strike: 8,
       sit: 9,
-      climb: { from: 10, to: 11, loop: true, speed: 6 },
+      hang: 10,
     },
   },
   slash: { frames: slash, anims: { swing: { from: 0, to: 2, speed: 20 } } },
   crystal: { frames: [crystal] },
+  moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
+  bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   tablet: { frames: tablet },
   bench: { frames: [bench] },
   lantern: { frames: lantern },

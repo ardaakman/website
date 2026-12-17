@@ -16,12 +16,23 @@ const KIND = { about: 'stone', projects: 'shrine', blog: 'stele' };
 const SPACING = 72;
 const START_X = 64;
 
+// In the socials room the walkway starts here; left of it is open air where the moth waits.
+export const SOCIALS_EDGE = 40;
+
+// Stretches of floor where critters may wander, clear of the lift shaft and the open air.
+export function groundSegments(room, width) {
+  if (room === 'hub') return [[70, 152], [198, 310]];
+  if (room === 'socials') return [[SOCIALS_EDGE + 6, width - 8]];
+  if (room === 'blog') return [[46, width - 8]];
+  return [[44, width - 8]];
+}
+
 // The way back to the hub, at the left end of the room. Same kind as the hub entrance.
 function exitFor(room) {
   const kind = PASSAGES[room];
   const base = { id: `${room}-exit`, kind, to: 'hub' };
   if (kind === 'lift') return { ...base, x: 8, y: GROUND_Y, w: 30, h: 6 };
-  if (kind === 'ladder') return { ...base, x: 16, y: GROUND_Y - 8, w: 14, h: 8 };
+  if (kind === 'moth') return { ...base, x: 28, y: GROUND_Y - 34, w: 34, h: 24 };
   if (kind === 'door') return { ...base, x: 6, y: GROUND_Y - 40, w: 30, h: 40 };
   return { ...base, x: 6, y: GROUND_Y - 38, w: 30, h: 38 };
 }

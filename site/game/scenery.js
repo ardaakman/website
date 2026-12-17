@@ -229,8 +229,10 @@ export function addCave(k, { width, seed, gaps = [], treetop = false }) {
         k.drawRect({ pos: k.vec2(f.x + bob, GROUND_Y - f.h - 2), width: 1, height: 3, color: col(f.c) });
         k.drawRect({ pos: k.vec2(f.x + bob, GROUND_Y - f.h - 1), width: 1, height: 1, color: col('#ffe066') });
       }
-      for (const [a, b] of gaps) {
-        k.drawRect({ pos: k.vec2(a, GROUND_Y), width: b - a, height: H - GROUND_Y, color: col('#08130f') });
+      if (!treetop) {
+        for (const [a, b] of gaps) {
+          k.drawRect({ pos: k.vec2(a, GROUND_Y), width: b - a, height: H - GROUND_Y, color: col('#08130f') });
+        }
       }
     },
   }]);

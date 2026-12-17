@@ -83,8 +83,44 @@ test('lift down to the blog room and back up on the same lift', async ({ page })
   expect(await page.evaluate(() => window.__game.things.map((t) => t.kind))).toContain('engraving');
 });
 
-test('ladder up to the socials room and back down the same ladder', async ({ page }) => {
+test('moth up to the socials room and back down on the same moth', async ({ page }) => {
   await roundTrip(page, 'socials', 'ArrowUp', 'ArrowDown');
+});
+
+test('a strike hurts a garden bug: it flinches, and enough strikes pop it', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  expect(await page.evaluate(() => window.__game.critters.length)).toBeGreaterThan(0);
+  const hurt = () => page.evaluate(() => window.__game.critters.reduce((n, c) => n + (3 - c.hp) + (c.dead ? 1 : 0), 0));
+  // Bugs keep walking, so step up to the nearest one and strike, a few times over.
+  for (let i = 0; i < 12 && (await hurt()) < 2; i++) {
+    const [px, cx] = await page.evaluate(() => {
+      const g = window.__game;
+      const live = g.critters.filter((c) => !c.dead);
+      const c = live.sort((a, b) => Math.abs(a.x - g.player.x) - Math.abs(b.x - g.player.x))[0];
+      return [g.player.x, c.x];
+    });
+    const side = cx > px ? -9 : 9;
+    if (Math.abs(cx + side - px) > 3) await walkTo(page, cx + side);
+    // Face the bug: a short tap toward it.
+    await page.keyboard.press(cx > px ? 'ArrowRight' : 'ArrowLeft');
+    await page.keyboard.press('x');
+    await page.waitForTimeout(350);
+  }
+  expect(await hurt()).toBeGreaterThanOrEqual(2);
+});
+
+test('you cannot walk off the walkway edge in the socials room', async ({ page }) => {
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('ArrowLeft');
+  await page.waitForTimeout(400);
+  const p = await page.evaluate(() => window.__game.player);
+  expect(p.x).toBeGreaterThanOrEqual(40);
+  expect(p.y).toBeLessThanOrEqual(149);
+  expect(await page.evaluate(() => window.__game.room)).toBe('socials');
 });
 
 test('the about room: the first sign holds the bio; esc closes it and stays in the room', async ({ page }) => {
@@ -155,6 +191,20 @@ test('simple mode toggle goes to the simple page and remembers it', async ({ pag
   await toggle.click();
   await page.waitForFunction(() => window.__game?.ready === true);
   expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('game');
+});
+
+test('a loading screen shows while the game loads, then fades away', async ({ page }) => {
+  // Hold the game library back so the loading screen stays up long enough to see.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/vendor/kaplay.mjs', async (r) => { await held; await r.continue(); });
+  await page.goto('/');
+  const loading = page.locator('#loading');
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText('loading');
+  release();
+  await page.waitForFunction(() => window.__game?.ready === true);
+  await expect(loading).toBeHidden();
 });
 
 test('the canvas keeps a whole-number scale on resize', async ({ page }) => {

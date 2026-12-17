@@ -28,6 +28,13 @@
   <button id="mode-toggle" type="button">simple mode</button>
   <div id="guide">← → move · space jump · x strike · ↑ read / enter · ↓ descend · esc close</div>
 
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-title">arda akman</div>
+    <div class="ld-flies" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="ld-bar" aria-hidden="true"><span id="loading-fill"></span></div>
+    <div class="ld-text">loading the garden…</div>
+  </div>
+
   <div id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" hidden>
     <div class="frame">
       <h2 id="panel-title"></h2>

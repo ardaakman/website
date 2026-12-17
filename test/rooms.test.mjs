@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { parseRoute, roomLayout, hashFor } from '../site/game/rooms.js';
+import { parseRoute, roomLayout, hashFor, groundSegments, SOCIALS_EDGE } from '../site/game/rooms.js';
 import { THINGS } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
@@ -60,4 +60,21 @@ test('build-blog writes posts.json with one entry per post', () => {
     { title: 'B', date: '2026-12-01', url: '/blog/notes/b.html' },
     { title: 'A', date: '', url: '/blog/a.html' },
   ]);
+});
+
+test('in the socials room the moth waits at the walkway edge, where the player can reach it', () => {
+  const exit = roomLayout('socials', content.links).things.find((t) => t.to === 'hub');
+  assert.equal(exit.kind, 'moth');
+  // The walkway starts at x 40 and the player is about 8 px wide, so the exit's middle must be past 44.
+  assert.ok(exit.x + exit.w / 2 >= 44, `exit middle ${exit.x + exit.w / 2}`);
+  assert.deepEqual(SOCIALS_EDGE, 40);
+});
+
+test('ground segments for each room avoid the lift shaft and the open air in the treetops', () => {
+  const hub = groundSegments('hub', 320);
+  assert.ok(hub.length >= 1);
+  for (const [a, b] of hub) assert.ok(b <= 160 || a >= 190, `${a}-${b} crosses the lift shaft`);
+  for (const [a] of groundSegments('socials', 320)) assert.ok(a >= SOCIALS_EDGE);
+  for (const [a] of groundSegments('blog', 320)) assert.ok(a >= 38);
+  for (const [a, b] of groundSegments('about', 600)) assert.ok(a >= 0 && b <= 600 && b - a >= 40);
 });

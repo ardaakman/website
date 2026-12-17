@@ -7,14 +7,14 @@ export const CEILING_Y = 34;
 export const SPAWN = { x: 14, y: GROUND_Y - 16 };
 
 // Each room is entered and left through the same kind of passage.
-export const PASSAGES = { about: 'door', socials: 'ladder', blog: 'lift', projects: 'gate' };
+export const PASSAGES = { about: 'door', socials: 'moth', blog: 'lift', projects: 'gate' };
 // The key that takes you through a passage: into a room from the hub, and back out to the hub.
-const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', ladder: 'up' };
-const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', ladder: 'down' };
+const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', moth: 'up' };
+const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', moth: 'down' };
 
 export const THINGS = [
   { id: 'door-about', kind: 'door', to: 'about', x: 36, y: GROUND_Y - 40, w: 30, h: 40 },
-  { id: 'ladder-socials', kind: 'ladder', to: 'socials', x: 104, y: CEILING_Y - 8, w: 14, h: GROUND_Y - CEILING_Y + 8 },
+  { id: 'moth-socials', kind: 'moth', to: 'socials', x: 100, y: GROUND_Y - 34, w: 24, h: 24 },
   { id: 'lift-blog', kind: 'lift', to: 'blog', x: 160, y: GROUND_Y, w: 30, h: 6 },
   { id: 'gate-projects', kind: 'gate', to: 'projects', x: 232, y: GROUND_Y - 38, w: 30, h: 38 },
 ];
@@ -46,4 +46,9 @@ export function createGate(cooldownMs = 800, now = () => performance.now()) {
 
 export function canMove({ panelOpen, transitioning }) {
   return !panelOpen && !transitioning;
+}
+
+// True when two {x, y, w, h} boxes share some area.
+export function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }

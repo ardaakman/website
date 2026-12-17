@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THINGS, PASSAGES, triggerFor, createGate, canMove, GROUND_Y, W, H } from '../site/game/world.js';
+import { THINGS, PASSAGES, triggerFor, createGate, canMove, overlaps, GROUND_Y, W, H } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
 test('each thing answers only its own action', () => {
@@ -9,8 +9,8 @@ test('each thing answers only its own action', () => {
   assert.equal(triggerFor(to('gate', 'projects'), 'up'), 'travel');
   assert.equal(triggerFor(to('lift', 'blog'), 'down'), 'travel');
   assert.equal(triggerFor(to('lift', 'blog'), 'up'), null);
-  assert.equal(triggerFor(to('ladder', 'socials'), 'up'), 'travel');
-  assert.equal(triggerFor(to('ladder', 'socials'), 'down'), null);
+  assert.equal(triggerFor(to('moth', 'socials'), 'up'), 'travel');
+  assert.equal(triggerFor(to('moth', 'socials'), 'down'), null);
   assert.equal(triggerFor({ kind: 'crystal' }, 'strike'), 'link');
   assert.equal(triggerFor({ kind: 'crystal' }, 'up'), null);
   assert.equal(triggerFor({ kind: 'bench' }, 'up'), 'hello');
@@ -18,11 +18,11 @@ test('each thing answers only its own action', () => {
   assert.equal(triggerFor(to('door', 'about'), 'strike'), null);
 });
 
-test('you leave a room the way you came in: the lift goes back up, the ladder back down', () => {
+test('you leave a room the way you came in: the lift goes back up, the moth flies back down', () => {
   assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'up'), 'travel');
   assert.equal(triggerFor({ kind: 'lift', to: 'hub' }, 'down'), null);
-  assert.equal(triggerFor({ kind: 'ladder', to: 'hub' }, 'down'), 'travel');
-  assert.equal(triggerFor({ kind: 'ladder', to: 'hub' }, 'up'), null);
+  assert.equal(triggerFor({ kind: 'moth', to: 'hub' }, 'down'), 'travel');
+  assert.equal(triggerFor({ kind: 'moth', to: 'hub' }, 'up'), null);
   assert.equal(triggerFor({ kind: 'door', to: 'hub' }, 'up'), 'travel');
   assert.equal(triggerFor({ kind: 'gate', to: 'hub' }, 'up'), 'travel');
 });
@@ -44,7 +44,7 @@ test('the character cannot move while a panel is open or during a transition', (
 
 test('the hub holds one entrance per room, inside the screen, in order, without overlap', () => {
   assert.equal(W, 320); assert.equal(H, 180); assert.equal(GROUND_Y, 148);
-  assert.deepEqual(THINGS.map((t) => t.kind), ['door', 'ladder', 'lift', 'gate']);
+  assert.deepEqual(THINGS.map((t) => t.kind), ['door', 'moth', 'lift', 'gate']);
   assert.deepEqual(THINGS.map((t) => t.to), ['about', 'socials', 'blog', 'projects']);
   for (const t of THINGS) {
     assert.equal(PASSAGES[t.to], t.kind, t.id);
@@ -67,4 +67,12 @@ test('content keeps the bio and projects from the old page', () => {
   assert.equal(content.bio[0], 'I build backend systems, infrastructure, and developer tooling.');
   assert.equal(content.bio.length, 4);
   assert.equal(content.projects[0].url, 'https://sf-court-map.netlify.app');
+});
+
+test('overlaps is true only when two boxes share area', () => {
+  const a = { x: 0, y: 0, w: 10, h: 10 };
+  assert.equal(overlaps(a, { x: 5, y: 5, w: 10, h: 10 }), true);
+  assert.equal(overlaps(a, { x: 10, y: 0, w: 5, h: 5 }), false);
+  assert.equal(overlaps(a, { x: -5, y: 9, w: 6, h: 6 }), true);
+  assert.equal(overlaps(a, { x: 0, y: 11, w: 10, h: 10 }), false);
 });
