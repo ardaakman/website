@@ -22,7 +22,9 @@ test('the traveller wears glasses and a beard in every frame', () => {
     const face = f.join('\n');
     assert.ok(/kwek/.test(face), `frame ${i}: a lens with an eye behind it`);
     const eyes = f.findIndex((r) => r.includes('wek'));
-    assert.ok(/HHHH/.test(f[eyes + 2] ?? '') || /HHHH/.test(f[eyes + 1] ?? ''), `frame ${i}: a beard under the glasses`);
+    // A row of face between the glasses and the beard, so the eyes do not sit on the beard.
+    assert.ok(/SSSS/.test(f[eyes + 1] ?? ''), `frame ${i}: cheeks under the glasses`);
+    assert.ok(/HHHH/.test(f[eyes + 2] ?? '') || /HHHH/.test(f[eyes + 3] ?? ''), `frame ${i}: a beard below the cheeks`);
   }
   assert.ok(PALETTE.w, 'a lens colour');
 });

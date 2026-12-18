@@ -100,12 +100,12 @@ test('the island has an address; the pond is part of the hub, not a room', () =>
   assert.ok(!ROOMS.includes('pond'));
 });
 
-test('the hub runs on past one screen to the pond, with a signpost pointing the way', () => {
+test('the hub runs on past one screen to the pond, the bush marking the way with no signpost', () => {
   assert.ok(HUB_WIDTH > 480, `hub width ${HUB_WIDTH}`);
   const gate = THINGS.find((t) => t.to === 'projects');
-  const sign = THINGS.find((t) => t.kind === 'sign');
-  assert.match(sign.text, /pond/);
-  assert.ok(sign.x > gate.x + gate.w && sign.x + sign.w <= 320, 'the sign stands on the first screen, past the gate');
+  const bush = THINGS.find((t) => t.kind === 'bush');
+  assert.equal(THINGS.some((t) => t.kind === 'sign'), false);
+  assert.ok(bush.x > gate.x + gate.w + 8 && bush.x < 320, 'the bush starts on the first screen, past the gate');
   assert.ok(POND.jettyStart > 320, 'the pond is off the first screen');
 });
 
@@ -138,12 +138,10 @@ test('critters stay on dry land', () => {
   for (const [a, b] of groundSegments('island', 320)) assert.ok(a >= ISLAND.shoreX + 4 && b <= 312, `${a}-${b}`);
 });
 
-test('the bush stands between the pond signpost and the jetty, across the edge where the view pans', async () => {
+test('the bush stands before the jetty, across the edge where the view pans', async () => {
   const { SCREEN_SWITCH } = await import('../site/game/movement.js');
-  const sign = THINGS.find((t) => t.id === 'pond-sign');
   const bush = THINGS.find((t) => t.kind === 'bush');
   assert.ok(bush, 'a bush in the hub');
-  assert.ok(sign.x + sign.w <= bush.x, 'the sign comes first');
   assert.ok(bush.x + bush.w <= POND.jettyStart, 'the bush is before the jetty');
   assert.ok(bush.x < SCREEN_SWITCH.right && SCREEN_SWITCH.right < bush.x + bush.w, 'you are in the bush when the view pans');
   assert.ok(bush.x + bush.w > 320, 'it runs off the first screen');

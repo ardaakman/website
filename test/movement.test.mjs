@@ -75,7 +75,7 @@ test('the camera eases toward a point ahead of the traveller, stays in the room,
 test('in the hub the view holds still on the garden, then shifts right to the pond at the end', () => {
   const step = (cam, x, n = 120) => { for (let i = 0; i < n; i++) followCamera(cam, { x, facing: 1, width: 548, dt: 1 / 60, screens: true }); return cam.x; };
   const cam = { x: 160, ahead: 0 };
-  assert.equal(step(cam, 296), 160, 'still on the garden at the signpost');
+  assert.equal(step(cam, 296), 160, 'still on the garden before the bush');
   assert.equal(step(cam, 330), 548 - 160, 'past it, the view moves over to the pond');
   assert.equal(step(cam, 260), 548 - 160, 'a step back does not flip the view again');
   assert.equal(step(cam, 200), 160, 'well back into the garden, it returns');

@@ -26,7 +26,6 @@ export const THINGS = [
   { id: 'moth-socials', kind: 'moth', to: 'socials', x: 100, y: GROUND_Y - 34, w: 24, h: 24 },
   { id: 'lift-blog', kind: 'lift', to: 'blog', x: 160, y: GROUND_Y, w: 30, h: 6 },
   { id: 'gate-projects', kind: 'gate', to: 'projects', x: 232, y: GROUND_Y - 38, w: 30, h: 38 },
-  { id: 'pond-sign', kind: 'sign', x: 268, y: GROUND_Y - 24, w: 20, h: 24, text: '→ the pond' },
   // Leafy bushes at the right edge of the garden. You walk through them, and the view pans to the pond.
   { id: 'pond-bush', kind: 'bush', x: 294, y: GROUND_Y - 34, w: 44, h: 34 },
   { id: 'boat-island', kind: 'boat', to: 'island', x: POND.boatX, y: DECK_Y, w: POND.boatW, h: 6 },

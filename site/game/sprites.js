@@ -52,10 +52,10 @@ const HEAD = [
   '...kkkkkk...',
   '..kHHHHHHk..',
   '.kHHHHHHjHk.',
-  '.kHHHSSSSHk.',
   '.kHSSSSSSSk.',
-  '.kSkkwekwek.', // glasses: a temple arm, then two lenses with the eyes behind
-  '.kHHHSSSHHk.', // beard on the jaw
+  '.kSSkwekwek.', // glasses: two lenses with the eyes behind
+  '.kHSSSSSSSk.', // cheeks, so the eyes sit clear of the beard
+  '.kHHHHzHHHk.', // beard, with the mouth
   '..kHHHHHHk..',
 ];
 const UECK = '..kRRRRRRk..';
@@ -87,7 +87,7 @@ const strike = [...HEAD, UECK, SCARF.high[0], '.kkUUUUUUmkk', '.kkUUUUUUUSS', '.
 const sit = ['............', '............', ...HEAD, UECK, SCARF.low[0], '.kSUUUUUUSk.', '..kUUUUbbbk.', '.......kbbk.', '.......kkk..'];
 // Hanging from the moth: arms up, feet dangling.
 const hang = [
-  '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kHHHHHHHHk.', UECK,
+  '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kHHHHzHHHk.', UECK,
   '.kRRRRRRRRk.', '.kUUUUUUUUk.', '..kUUUUUUk..', '...kbkkbk...', '...kbkkbk...', '...kk..kk...',
 ];
 

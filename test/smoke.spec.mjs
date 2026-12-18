@@ -477,11 +477,11 @@ async function jumpAboard(page, dir) {
   await page.keyboard.up(key);
 }
 
-test('walking past the projects gate, a signpost points on, and the view scrolls right to the pond', async ({ page }) => {
+test('walking past the projects gate and through the bush, the view scrolls right to the pond', async ({ page }) => {
   await gameReady(page);
-  const sign = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'sign'));
-  await walkTo(page, sign.x + sign.w / 2);
-  await expect(page.locator('#hint')).toContainText('pond');
+  const bush = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'bush'));
+  await walkTo(page, bush.x - 6);
+  await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__game.cam)).toBe(160);
   const boat = await thing(page, 'island');
   await walkTo(page, boat.x - 40);
@@ -633,4 +633,29 @@ test('the hammock has its own words', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   await expect(page.locator('#panel')).not.toContainText('Rest a while');
+});
+
+// ---------- sound ----------
+test('sound starts on the first key press, and the waves get louder at the pond', async ({ page }) => {
+  await gameReady(page);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => window.__game.sound?.running === true, null, { timeout: 3000 });
+  const far = await page.evaluate(() => window.__game.sound.waves);
+  const boat = await thing(page, 'island');
+  await walkTo(page, boat.x - 30);
+  const near = await page.evaluate(() => window.__game.sound.waves);
+  expect(far).toBeLessThan(0.1);
+  expect(near).toBeGreaterThan(0.8);
+});
+
+test('the sound button mutes, and the choice is remembered', async ({ page }) => {
+  await gameReady(page);
+  await expect(page.locator('#sound-toggle')).toHaveText('sound on');
+  await page.click('#sound-toggle');
+  await expect(page.locator('#sound-toggle')).toHaveText('sound off');
+  expect(await page.evaluate(() => window.__game.sound.on)).toBe(false);
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true);
+  await expect(page.locator('#sound-toggle')).toHaveText('sound off');
+  expect(await page.evaluate(() => window.__game.sound.on)).toBe(false);
 });

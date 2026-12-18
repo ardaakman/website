@@ -103,5 +103,12 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 ## Round 7 (2026-12-17): link signposts, the bush, glasses and a beard
 
 - **Socials:** each link is a wooden signpost on the walkway with the link's mark on its board (x 84, 128, 172). ↑ opens the link in a new tab, once per 0.8 s. The hanging crystals and the jump-and-strike to open them are gone.
-- **The bush:** the leafy bushes are back at the right edge of the garden (x 294–338), after the "→ the pond" signpost (now x 268). You walk through them: the front leaves cover you, they rustle, leaves puff as you step in, and the view pans to the pond while you are inside.
-- **Traveller:** glasses (dark rims, pale lenses) and a beard on the jaw, in every frame.
+- **The bush:** the leafy bushes are back at the right edge of the garden (x 294–338). They replace the "→ the pond" signpost, which is gone; finding the island puts the boat's red flag in the bush. You walk through them: the front leaves cover you, they rustle, leaves puff as you step in, and the view pans to the pond while you are inside.
+- **Traveller:** glasses (dark rims, pale lenses), a row of cheek under them, then a beard with a mouth, in every frame. The cheek row keeps the eyes from sitting on the beard.
+
+## Round 8 (2026-12-17): sound
+
+- All sound is made in the browser with Web Audio (`site/game/audio.js`). There are no files to load. Sound starts with the first key press or click, because browsers block audio before that.
+- **Ambience:** the waves are low-filtered noise that swells every 5–7 s. They are full on the island. In the hub they grow from silent in the garden to full at the jetty (`waveLevel`, unit tested). Birds chirp now and then in the garden rooms, quieter near the water.
+- **Effects:** footsteps, jump, landing, strike, critter hit, a splash with bubbles, a chime (link signs, reading the note again), a whoosh through passages, and a bell for the boat and for opening the chest.
+- **Button:** "sound on / sound off" beside "simple mode", remembered in `localStorage.sound`. On by default.

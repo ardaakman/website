@@ -1,5 +1,5 @@
 // Scenery for the pond at the hub's right end and the secret island: the jetty and water, the
-// boats, the island's sunset shore, the treasure chest and the signpost.
+// boats, the island's sunset shore, the treasure chest, the bush and the link signposts.
 import { GROUND_Y, H } from './world.js';
 import { seeded } from './scenery.js';
 
@@ -235,13 +235,3 @@ export function drawChest(k, t, open) {
   if (open > 0.5) k.drawRect({ pos: k.vec2(x + 2, y - 1), width: 14, height: 2, color: col('#ffe066') });
 }
 
-// A small signpost with a painted name.
-export function drawSignpost(k, t) {
-  const col = (h) => k.Color.fromHex(h);
-  const cx = t.x + t.w / 2;
-  k.drawRect({ pos: k.vec2(cx - 1, GROUND_Y - 20), width: 3, height: 20, color: col(WOOD.dark) });
-  k.drawRect({ pos: k.vec2(cx - 10, GROUND_Y - 24), width: 20, height: 9, color: col(WOOD.mid) });
-  k.drawRect({ pos: k.vec2(cx - 10, GROUND_Y - 24), width: 20, height: 1, color: col(WOOD.light) });
-  for (let i = 0; i < 3; i++) k.drawRect({ pos: k.vec2(cx - 7 + i * 5, GROUND_Y - 21), width: 3, height: 1, color: col('#f6e6b8') });
-  k.drawRect({ pos: k.vec2(cx - 6, GROUND_Y - 18), width: 12, height: 1, color: col('#f6e6b8') });
-}

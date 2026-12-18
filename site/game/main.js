@@ -2,7 +2,7 @@
 import { initialMode } from './mode.js';
 
 // Loading screen: the bar moves one step per part loaded (11 modules, the blog list, the sprites).
-const LOAD_STEPS = 13;
+const LOAD_STEPS = 14;
 const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
 const LOAD_GIVE_UP_MS = 15000;
 const POSTS_TIMEOUT_MS = 4000;
@@ -61,7 +61,7 @@ if (mode === 'simple') {
 }
 
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -73,6 +73,7 @@ async function boot() {
     import('./critters.js'),
     import('./movement.js'),
     import('./secrets.js'),
+    import('./audio.js'),
   ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
@@ -81,7 +82,7 @@ async function boot() {
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
   const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
-  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawSignpost, drawBush, drawLinkSign, WATER_LINE } = secrets;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawLinkSign, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
 
@@ -94,6 +95,21 @@ async function boot() {
   let tip = store('taught') === '1' ? null : 'walk';
   let tipFrom = null;
   const title = document.getElementById('title');
+
+  // ---------- sound: on unless muted before; it starts with the first key press or click ----------
+  const sound = audioLib.createAudio({ muted: store('sound') === 'off' });
+  const soundBtn = document.getElementById('sound-toggle');
+  const showSound = () => { soundBtn.textContent = sound.on ? 'sound on' : 'sound off'; soundBtn.setAttribute('aria-pressed', String(sound.on)); };
+  showSound();
+  soundBtn.addEventListener('click', () => {
+    sound.start();
+    sound.setOn(!sound.on);
+    store('sound', sound.on ? 'on' : 'off');
+    showSound();
+    canvas.focus();
+  });
+  addEventListener('keydown', () => sound.start());
+  addEventListener('pointerdown', () => sound.start());
 
   wirePanel();
 
@@ -130,10 +146,11 @@ async function boot() {
   const state = { panelOpen: false, transitioning: false };
   const linkGate = createGate(800, () => performance.now());
   const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [], splashes: 0, inBush: false });
+  G.sound = sound;
   // People who ask for less motion get no screen shake.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shake = (n) => { if (!calm) k.shake(n); };
-  // Set once the island's chest is opened; the pond signpost then shows a little flag.
+  // Set once the island's chest is opened; the bush by the pond then shows a little flag.
   const found = () => { try { return localStorage.getItem('found-island') === '1'; } catch { return false; } };
   let prevRoom = null;
   let posts = [];
@@ -278,7 +295,15 @@ async function boot() {
         objs[t.id] = o;
         k.add([k.z(-7), {
           update() { o.rustle = Math.max(0, o.rustle - k.dt() * 2); },
-          draw() { drawBush(k, t, { rustle: o.rustle, seed: room }); },
+          draw() {
+            drawBush(k, t, { rustle: o.rustle, seed: room });
+            if (found()) {
+              // A souvenir from the island: the boat's little red flag, stuck in the bush.
+              const fx = t.x + 12;
+              k.drawRect({ pos: k.vec2(fx, t.y - 6), width: 1, height: 10, color: col('#6e4527') });
+              k.drawRect({ pos: k.vec2(fx + 1, t.y - 6 + Math.round(Math.sin(k.time() * 6))), width: 5, height: 3, color: col('#d9493a') });
+            }
+          },
         }]);
         k.add([k.z(11), { draw() { drawBush(k, t, { rustle: o.rustle, front: true, seed: room + 'front' }); } }]);
       } else if (t.kind === 'lift') {
@@ -376,19 +401,6 @@ async function boot() {
         const o = { open: found() ? 1 : 0 }; // stays open once found
         objs[t.id] = o;
         k.add([k.z(-6), { draw() { drawChest(k, t, o.open); } }]);
-      } else if (t.kind === 'sign') {
-        k.add([k.z(-6), {
-          draw() {
-            drawSignpost(k, t);
-            if (found()) {
-              // A souvenir from the island: the boat's little red flag on top of the post.
-              const cx = t.x + t.w / 2;
-              k.drawRect({ pos: k.vec2(cx, t.y - 8), width: 1, height: 8, color: col('#6e4527') });
-              k.drawRect({ pos: k.vec2(cx + 1, t.y - 8 + Math.round(Math.sin(k.time() * 6))), width: 5, height: 3, color: col('#d9493a') });
-            }
-          },
-        }]);
-        objs[t.id] = {};
       } else if (t.kind === 'shrine') {
         k.add([k.z(-6), {
           draw() {
@@ -538,6 +550,7 @@ async function boot() {
       player.scale = k.vec2(1.3, 0.72);
       k.tween(player.scale, k.vec2(1, 1), 0.18, (v) => { player.scale = v; }, k.easings.easeOutBack);
       puff(player.pos.add(0, -1), 6);
+      sound.play('land');
       // Landing on a boat's deck sets sail.
       const plat = player.curPlatform();
       const boat = things.find((t) => t.kind === 'boat' && objs[t.id].body === plat);
@@ -550,6 +563,7 @@ async function boot() {
       player.scale = k.vec2(0.8, 1.2);
       k.tween(player.scale, k.vec2(1, 1), 0.12, (v) => { player.scale = v; }, k.easings.easeOutQuad);
       puff(player.pos.add(0, -1), 3, { up: 4 });
+      sound.play('jump');
     }
     const JUMP_KEYS = ['space', 'z', 'k'];
     const jumpHeld = () => JUMP_KEYS.some((key) => k.isKeyDown(key)) || k.isKeyDown('up') || k.isKeyDown('w');
@@ -559,6 +573,7 @@ async function boot() {
       state.transitioning = true;
       G.moving = true;
       G.splashes += 1;
+      sound.play('splash');
       const at = k.vec2(player.pos.x, WATER_LINE);
       splashRing(k, at);
       puff(at, 14, { c: '#e6fbf7', spread: 30, up: 46, life: 0.6 });
@@ -662,6 +677,7 @@ async function boot() {
 
     async function leave(t) {
       state.transitioning = true;
+      sound.play(t.kind === 'boat' ? 'bell' : 'whoosh');
       G.moving = true;
       const o = objs[t.id];
       const cx = t.x + t.w / 2;
@@ -742,7 +758,6 @@ async function boot() {
       if (t.kind === 'boat') return `jump aboard · ${t.back ? 'back' : t.to}`;
       if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.back ? 'back' : t.to}`;
       if (t.kind === 'chest') return objs[t.id].open ? '↑ read the note' : '↑ open';
-      if (t.kind === 'sign') return t.text;
       if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
       if (t.kind === 'linksign') return `↑ ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
@@ -759,7 +774,6 @@ async function boot() {
       if (t.kind === 'moth') return GROUND_Y - 42;
       if (t.kind === 'boat') return t.y - 36;
       if (t.kind === 'chest') return GROUND_Y - 22;
-      if (t.kind === 'sign') return t.y - (found() ? 12 : 4); // above the souvenir flag
       if (t.kind === 'bench' && t.hammock) return GROUND_Y - 26;
       if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
@@ -816,6 +830,7 @@ async function boot() {
       } else if (action === 'treasure') {
         if (!player.isGrounded()) return;
         const first = !o.open;
+        sound.play(first ? 'bell' : 'chime');
         try { localStorage.setItem('found-island', '1'); } catch { /* private mode: no souvenir */ }
         const note = () => show({
           title: 'the island',
@@ -850,6 +865,7 @@ async function boot() {
       if (!canMove(state) || sitting || strikeCooldown > 0) return;
       strikeT = 0.18;
       strikeCooldown = 0.28;
+      sound.play('strike');
       const s = k.add([
         k.sprite('slash', { anim: 'swing', flipX: facing < 0 }),
         k.pos(player.pos.add(facing * 3, -9)),
@@ -862,6 +878,7 @@ async function boot() {
       for (const c of critters) {
         if (c.dead || !overlaps(box, { x: c.x - 4, y: GROUND_Y - 6, w: 8, h: 6 })) continue;
         if (!hitCritter(c, facing)) continue;
+        sound.play('hit');
         const at = k.vec2(c.x, GROUND_Y - 3);
         puff(at, 4, { c: '#ffffff', spread: 20, up: 14 });
         k.debug.timeScale = 0.1;
@@ -885,6 +902,7 @@ async function boot() {
       const g = k.add([k.sprite(`glyph-${t.link}`), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
       k.tween(center.y, center.y - 18, 0.9, (v) => { g.pos.y = v; }, k.easings.easeOutQuad);
       k.wait(0.5, () => k.tween(1, 0, 0.4, (v) => { g.opacity = v; }).onEnd(() => g.destroy()));
+      sound.play('chime');
       const link = content.links.find((l) => l.id === t.link);
       window.open(link.url, '_blank', 'noopener');
     }
@@ -926,7 +944,7 @@ async function boot() {
       player.flipX = facing < 0;
       // A little dust at each footfall.
       stepT = grounded && Math.abs(vx) > 40 ? stepT + dt : 0;
-      if (stepT > 0.22) { stepT = 0; puff(player.pos.add(-facing * 3, -1), 1, { spread: 6, up: 3 }); }
+      if (stepT > 0.22) { stepT = 0; puff(player.pos.add(-facing * 3, -1), 1, { spread: 6, up: 3 }); sound.play('step'); }
 
       // Jumping: coyote time, the jump buffer, quicker falls, a float at the top, a top speed.
       if (!player.paused) {
@@ -949,6 +967,9 @@ async function boot() {
       followCamera(cam, { x: player.pos.x, facing, width, dt, screens: room === 'hub' });
       const camX = cam.x;
       G.cam = camX;
+      // Waves near water, birdsong in the garden.
+      const waves = audioLib.waveLevel(room, player.pos.x, POND.jettyStart);
+      sound.ambience({ waves, birds: room === 'island' ? 0 : 1 - waves });
       k.setCamPos(camX, H / 2);
 
       // Hint text above the nearest thing.

@@ -66,7 +66,7 @@ export function takeJump(j) {
 }
 
 // In the hub the view does not follow: it holds on the garden and pans over to the pond once
-// you walk past the signpost (x > 306), and back once you are well into the garden (x < 228).
+// you walk into the bush (x > 306), and back once you are well into the garden (x < 228).
 export const SCREEN_SWITCH = { right: 306, left: 228 };
 
 // Ease the camera toward a point a little ahead of the traveller, inside the room. With
