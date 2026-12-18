@@ -33,10 +33,8 @@ function hideLoading() {
 }
 
 const mode = initialMode({
-  saved: localStorage.getItem('mode'),
   touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
   width: innerWidth,
-  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
 
 if (mode === 'simple') {
@@ -44,13 +42,6 @@ if (mode === 'simple') {
 } else {
   // Show the page (with the loading screen on top) right away.
   document.body.classList.add('ready');
-  // The simple mode button works even while the game is still loading.
-  // Replace, not push: the two modes are one page, so Back leaves the site instead of bouncing.
-  document.getElementById('mode-toggle').addEventListener('click', (e) => {
-    e.preventDefault();
-    localStorage.setItem('mode', 'simple');
-    location.replace(`/simple.html${location.hash}`);
-  });
   // If any part of the game fails to load, or loading takes too long, show the simple page
   // instead of a blank page or an endless loading screen.
   const toSimple = () => { if (!gameShown) location.replace('/simple.html'); };
@@ -84,7 +75,7 @@ async function boot() {
   const { makeVillager, stepVillager, CREATURE_SPEED } = villagers;
   const { parseRoute, hashFor, roomLayout, groundSegments, returnSpot, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
-  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawBubble, WATER_LINE } = secrets;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawHole, addBurrow, drawBush, drawBubble, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING, gateOpeningTop } = scenery;
 
@@ -153,8 +144,6 @@ async function boot() {
   // People who ask for less motion get no screen shake.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shake = (n) => { if (!calm) k.shake(n); };
-  // Set once the island's chest is opened; the chest then stays open.
-  const found = () => { try { return localStorage.getItem('found-island') === '1'; } catch { return false; } };
   let prevRoom = null;
   let posts = [];
   try {
@@ -229,7 +218,7 @@ async function boot() {
       width = HUB_WIDTH;
       things = THINGS.map((t) => ({ ...t }));
     } else {
-      const items = room === 'about' ? content.bio : room === 'projects' ? content.projects : room === 'socials' ? content.links : posts;
+      const items = { about: content.bio, projects: content.projects, socials: content.links, burrow: content.interests }[room] ?? posts;
       const layout = roomLayout(room, items);
       width = layout.width;
       let n = 0;
@@ -239,10 +228,15 @@ async function boot() {
     const lift = things.find((t) => t.kind === 'lift');
     const pond = room === 'hub'; // the hub ends in a pond, off the first screen to the right
     const island = room === 'island';
+    const burrow = room === 'burrow';
 
     if (island) {
       addShore(k, { width, seed: room, shoreX: ISLAND.shoreX });
       addWater(k, { x0: -10, x1: ISLAND.shoreX + 2, seed: room, sunset: true });
+    } else if (burrow) {
+      const roof = things.find((t) => t.kind === 'hole');
+      const cave = addBurrow(k, { width, shaftX: roof.x + roof.w / 2, playerX: () => player.pos.x, onStartle: () => sound.play('flap') });
+      G.bats = cave.bats;
     } else {
       // In the socials room the walkway ends at SOCIALS_EDGE; left of it is open air where the moth waits.
       const gaps = lift ? [[lift.x, lift.x + lift.w]] : room === 'socials' ? [[-20, SOCIALS_EDGE]] : [];
@@ -253,7 +247,7 @@ async function boot() {
       addJetty(k, { x0: POND.jettyStart, x1: POND.jettyEnd });
       addFish(k, { x0: POND.jettyEnd + 4, x1: POND.boatX + 4, onPlop: () => sound.play('plop') });
     }
-    addAtmosphere(k, { width, seed: room, petals: !island });
+    if (!burrow) addAtmosphere(k, { width, seed: room, petals: !island });
 
     // Solid floor and side walls.
     const solid = (x, y, w, h) => k.add([k.rect(w, h), k.pos(x, y), k.area(), k.body({ isStatic: true }), k.opacity(0)]);
@@ -399,7 +393,7 @@ async function boot() {
           },
         }]);
       } else if (t.kind === 'moth') {
-        // A big friendly moth hovering in place. While it carries someone, `busy` stops the hover.
+        // A big friendly luna moth, pale leaf green with gold eyespots, hovering in place. While it carries someone, `busy` stops the hover.
         const home = t.back ? k.vec2(30, GROUND_Y - 26) : k.vec2(t.x + t.w / 2, GROUND_Y - 26);
         const m = { pos: home.clone(), home, busy: false, back: null };
         objs[t.id] = m;
@@ -410,7 +404,7 @@ async function boot() {
             if (!m.busy) m.pos = m.home.add(Math.sin(tt * 0.9) * 3, Math.sin(tt * 2.1) * 2);
             const frame = Math.floor(tt * (m.busy ? 14 : 6)) % 4;
             const at = k.vec2(Math.round(m.pos.x), Math.round(m.pos.y));
-            k.drawCircle({ pos: at, radius: 14, color: col('#efe4ff'), opacity: 0.1 + 0.04 * Math.sin(tt * 3) });
+            k.drawCircle({ pos: at, radius: 16, color: col('#c8f5c0'), opacity: 0.12 + 0.05 * Math.sin(tt * 3) });
             k.drawSprite({ sprite: 'moth', frame, pos: at, anchor: 'center' });
           },
         }]);
@@ -441,10 +435,28 @@ async function boot() {
           update() { o.bob = Math.round(Math.sin(k.time() * 2 + t.x) * 0.8); },
           draw() { drawBoat(k, { x: o.x, y: t.y + o.bob, w: t.w, dir: o.dir, sail: o.sail }); },
         }]);
-      } else if (t.kind === 'chest') {
-        const o = { open: found() ? 1 : 0 }; // stays open once found
-        objs[t.id] = o;
-        k.add([k.z(-6), { draw() { drawChest(k, t, o.open); } }]);
+      } else if (t.kind === 'hole') {
+        // On the island, the pit and the shovel; in the burrow, the roof hole is part of the scenery.
+        objs[t.id] = {};
+        if (!t.back) k.add([k.z(-6), { draw() { drawHole(k, t); } }]);
+      } else if (t.kind === 'interest') {
+        // A find in a niche carved in the wall: a dark arched hollow, a stone shelf, a faint glow.
+        objs[t.id] = { hop: 0 };
+        const o = objs[t.id];
+        k.add([k.z(-8), {
+          draw() {
+            const cx = t.x + t.w / 2;
+            const shelf = t.y + t.h;
+            const glow = 0.1 + 0.05 * Math.sin(k.time() * 2 + t.x);
+            const lift = Math.round(Math.sin(o.hop * Math.PI) * 4);
+            k.drawCircle({ pos: k.vec2(cx, shelf - 11), radius: 10, color: col('#050307') });
+            k.drawRect({ pos: k.vec2(cx - 10, shelf - 11), width: 20, height: 11, color: col('#050307') });
+            k.drawCircle({ pos: k.vec2(cx, shelf - 7), radius: 9, color: col('#ffe9a8'), opacity: glow });
+            k.drawSprite({ sprite: `find-${t.item.icon}`, pos: k.vec2(cx, shelf - lift), anchor: 'bot' });
+            k.drawRect({ pos: k.vec2(cx - 12, shelf), width: 24, height: 3, color: col('#4a4050') });
+            k.drawRect({ pos: k.vec2(cx - 12, shelf), width: 24, height: 1, color: col('#6a6070') });
+          },
+        }]);
       } else if (t.kind === 'shrine') {
         k.add([k.z(-6), {
           draw() {
@@ -487,7 +499,7 @@ async function boot() {
     }
 
     // Lanterns swinging on ropes.
-    const lanterns = island ? [] : room === 'hub' ? [84, 210, 330, 440] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
+    const lanterns = island || burrow ? [] : room === 'hub' ? [84, 210, 330, 440] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
     for (const lx of lanterns) {
       const len = 22 + (lx % 17);
       const l = k.add([k.sprite('lantern'), k.pos(lx, CEILING_Y - 9), k.anchor('top'), k.rotate(0), k.z(-9)]);
@@ -575,16 +587,6 @@ async function boot() {
         k.add([k.rect(1, 1), k.pos(pos), color(c), k.opacity(0.9), k.lifespan(life, { fade: life * 0.6 }), k.z(11), {
           update() { this.pos = this.pos.add(vel.scale(k.dt())); vel.y += 20 * k.dt(); },
         }]);
-      }
-    }
-    function shards(pos) {
-      for (let i = 0; i < 14; i++) {
-        const vel = k.vec2((Math.random() - 0.5) * 140, -40 - Math.random() * 90);
-        const size = Math.random() < 0.3 ? 2 : 1;
-        k.add([k.rect(size, size), k.pos(pos), color(['#ff9fcf', '#c0508f', '#ffd6ea'][i % 3]), k.opacity(1),
-          k.lifespan(0.9, { fade: 0.4 }), k.z(12), {
-            update() { this.pos = this.pos.add(vel.scale(k.dt())); vel.y += 300 * k.dt(); },
-          }]);
       }
     }
     function ring(pos, c = '#fff3c4') {
@@ -718,6 +720,26 @@ async function boot() {
         puff(k.vec2(shore, GROUND_Y - 1), 5);
         o.dir = o.rest; // with the sail down, it swings round to face out again
         facing = inPond ? -1 : 1;
+      } else if (t.kind === 'hole') {
+        const cx = t.x + t.w / 2;
+        if (t.back) {
+          // Into the burrow: you drop through the roof hole and land in the sand under it.
+          p = standIn(cx, CEILING_Y - 40, 'fall');
+          await tween(CEILING_Y - 40, GROUND_Y, 0.6, (v) => { p.pos.y = v; }, k.easings.easeInQuad);
+          sound.play('land');
+          shake(1);
+          puff(k.vec2(cx, GROUND_Y - 1), 10, { c: '#e8c98a', spread: 34, up: 16 });
+          p.play('idle');
+        } else {
+          // Back on the island: you spring up out of the hole and land beside it.
+          p = standIn(cx, GROUND_Y + 14, 'jump', 0);
+          puff(k.vec2(cx, GROUND_Y - 1), 10, { c: '#e8c98a', spread: 30, up: 22 });
+          tween(0, 1, 0.15, (v) => { p.opacity = v; });
+          await tween(0, 1, 0.55, (s) => { p.pos = k.vec2(cx - s * 16, GROUND_Y + 14 - s * 14 - Math.sin(s * Math.PI) * 26); }, k.easings.linear);
+          p.play('idle');
+          puff(k.vec2(cx - 16, GROUND_Y - 1), 4, { c: '#e8c98a' });
+          facing = 1;
+        }
       }
       player.pos = k.vec2(p.pos.x, GROUND_Y);
       player.vel = k.vec2(0, 0);
@@ -781,6 +803,24 @@ async function boot() {
         tween(0, 1, 0.5, (v) => { o.sail = v; });
         tween(o.x, inPond ? width + 50 : -t.w - 70, 1.7, (v) => { o.x = v; }, k.easings.easeInQuad);
         await wait(1.2);
+      } else if (t.kind === 'hole') {
+        const cx = t.x + t.w / 2;
+        if (t.back) {
+          // Out of the burrow: a big jump up through the roof hole, into the light.
+          p.pos.x = cx;
+          p.play('jump');
+          puff(k.vec2(cx, GROUND_Y - 1), 6, { c: '#e8c98a' });
+          await tween(GROUND_Y, -24, 0.55, (v) => { p.pos.y = v; }, k.easings.easeOutQuad);
+        } else {
+          // Into the hole: a hop over it, then down out of sight in a spray of sand.
+          p.play('jump');
+          const from = p.pos.clone();
+          await tween(0, 1, 0.3, (s) => { p.pos = k.vec2(from.x + (cx - from.x) * s, GROUND_Y - Math.sin(s * Math.PI) * 10); }, k.easings.linear);
+          p.play('fall');
+          puff(k.vec2(cx, GROUND_Y - 1), 12, { c: '#e8c98a', spread: 30, up: 26 });
+          tween(1, 0, 0.3, (v) => { p.opacity = v; });
+          await tween(GROUND_Y, GROUND_Y + 16, 0.35, (v) => { p.pos.y = v; }, k.easings.easeInQuad);
+        }
       }
       if (live()) goRoom(t.to);
     }
@@ -807,8 +847,9 @@ async function boot() {
     };
     const hintFor = (t) => {
       if (t.kind === 'boat') return `jump aboard · ${t.back ? 'back' : t.to}`;
+      if (t.kind === 'hole') return t.back ? '↑ climb out' : '↓ climb in';
       if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.back ? 'back' : t.to}`;
-      if (t.kind === 'chest') return objs[t.id].open ? '↑ read the note' : '↑ open';
+      if (t.kind === 'interest') return `↑ ${t.item.name}`;
       if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
       if (t.kind === 'linksign') return `↑ ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
@@ -826,7 +867,8 @@ async function boot() {
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
       if (t.kind === 'boat') return t.y - 36;
-      if (t.kind === 'chest') return GROUND_Y - 22;
+      if (t.kind === 'hole') return t.back ? GROUND_Y - 30 : GROUND_Y - 26;
+      if (t.kind === 'interest') return t.y - 22;
       if (t.kind === 'bench' && t.hammock) return GROUND_Y - 26;
       if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
@@ -881,35 +923,13 @@ async function boot() {
           title: p.name,
           html: `<p>${p.blurb}</p><p class="links"><a href="${p.url}" target="_blank" rel="noopener">visit ↗</a><a href="${p.source}" target="_blank" rel="noopener">source ↗</a></p>`,
         });
-      } else if (action === 'treasure') {
-        if (!player.isGrounded()) return;
-        const first = !o.open;
-        sound.play(first ? 'bell' : 'chime');
-        try { localStorage.setItem('found-island', '1'); } catch { /* private mode: no souvenir */ }
-        const note = () => show({
-          title: 'the island',
-          html: `<p>${content.secret.text}</p><p class="links"><a href="${content.secret.url}" target="_blank" rel="noopener">${content.secret.label} ↗</a></p>`,
-        });
-        if (!first) { note(); return; }
-        sound.play('creak');
-        state.transitioning = true;
-        // Step to the chest's left side, so the lid and the confetti are not hidden behind you.
-        player.pos = k.vec2(t.x - 8, player.pos.y);
-        facing = 1;
-        vx = 0;
-        k.tween(0, 1, 0.5, (v) => { o.open = v; }, k.easings.easeOutBack);
-        const at = k.vec2(t.x + t.w / 2, GROUND_Y - 14);
-        k.wait(0.25, () => {
-          shards(at);
-          puff(at, 16, { c: '#ffe066', spread: 50, up: 60, life: 0.9 });
-          ring(at, '#ffe066');
-          shake(1);
-        });
-        k.wait(0.8, () => {
-          if (!live()) return;
-          state.transitioning = false;
-          note();
-        });
+      } else if (action === 'interest') {
+        // A current interest: the find bobs up, and its note opens.
+        const i = t.item;
+        sound.play('chime');
+        k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
+        const link = i.url ? `<p class="links"><a href="${i.url}"${i.url.startsWith('/') ? '' : ' target="_blank" rel="noopener"'}>${i.label} ↗</a></p>` : '';
+        show({ title: i.name, html: `<p>${i.text}</p>${link}` });
       } else if (action === 'post') {
         try { sessionStorage.setItem('return-post', t.item.url); } catch { /* storage blocked */ }
         talk(t, o);

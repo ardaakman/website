@@ -90,17 +90,6 @@
     }
     .nav-link:hover { color: var(--text); border-bottom-color: currentColor; }
 
-    /* Switch back to the game, top right like "simple mode" on the game page. Hidden on touch and
-       narrow screens, where the game cannot be played. */
-    .mode-toggle {
-      position: fixed; top: 16px; right: 18px; z-index: 10;
-      font-size: 13px; letter-spacing: 0.06em; text-transform: lowercase;
-      color: var(--muted); background: transparent;
-      border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px;
-      transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-    }
-    .mode-toggle:hover, .mode-toggle:focus-visible { color: var(--text); border-color: var(--text); transform: translateY(-1px); outline: none; }
-    @media (max-width: 699px), (hover: none) and (pointer: coarse) { .mode-toggle { display: none; } }
 
     .theme-toggle {
       width: 34px; height: 34px;
@@ -166,7 +155,6 @@
   </style>
 </head>
 <body>
-  <a class="mode-toggle" id="mode-toggle" href="/" onclick="event.preventDefault(); localStorage.setItem('mode','game'); location.replace('/' + location.hash)">fun mode</a>
   <div class="container">
     <header>
       <a href="/" class="site-title">arda akman</a>

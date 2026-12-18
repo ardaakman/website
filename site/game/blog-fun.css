@@ -1,5 +1,5 @@
-/* Blog pages in fun mode: the game's night garden around a framed page, like the game's panels.
-   The head script on each blog page adds html.fun when the visitor is in fun mode. */
+/* Blog pages where the game runs: the game's night garden around a framed page, like the game's
+   panels. The head script on each blog page adds html.fun on devices that get the game. */
 
 .fun-bar { display: none; }
 
@@ -71,26 +71,17 @@ html.fun .container::before, html.fun .container::after {
 html.fun .container::before { top: -10px; background: #122c26; }
 html.fun .container::after { bottom: -10px; background: #0a1c18; }
 
-/* The way back into the game, and the switch to the plain page. */
-html.fun .fun-bar {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  margin-bottom: 22px;
-}
-.fun-back, .fun-simple, .fun-on {
+/* The way back into the game. */
+html.fun .fun-bar { display: flex; margin-bottom: 22px; }
+.fun-back {
   font: 500 12px var(--mono); letter-spacing: 0.08em;
   color: var(--text); background: rgba(8, 24, 20, 0.6);
   border: 1px solid rgba(244, 241, 224, 0.35); padding: 7px 12px; cursor: pointer;
 }
-html.fun .fun-back:hover, html.fun .fun-simple:hover,
-html.fun .fun-back:focus-visible, html.fun .fun-simple:focus-visible {
+html.fun .fun-back:hover, html.fun .fun-back:focus-visible {
   border-color: var(--text); box-shadow: 0 0 12px rgba(255, 233, 168, 0.35); outline: none;
 }
-html.fun .theme-toggle, html.fun .fun-on { display: none; }
-
-/* On the plain page, a small way back to fun mode, beside the theme button. */
-.fun-on { color: var(--muted); background: none; border-color: var(--border); padding: 5px 10px; }
-.fun-on:hover { color: var(--text); border-color: var(--text); }
-@media (max-width: 699px), (hover: none) and (pointer: coarse) { .fun-on { display: none; } }
+html.fun .theme-toggle { display: none; }
 
 html.fun .site-title, html.fun h1, html.fun h2, html.fun h3 {
   color: var(--glow); text-shadow: 0 0 12px rgba(255, 233, 168, 0.3);

@@ -24,7 +24,7 @@
 
 const fs = require('fs');
 const path = require('path');
-// The game's own mode choice, so a blog page picks fun or simple the same way the home page does.
+// The game's own device check, so a blog page wears the game's look exactly where the game runs.
 const { initialMode, NARROW_PX } = require('./site/game/mode.js');
 
 const ROOT = __dirname;
@@ -213,17 +213,13 @@ const HEAD_STYLE = `  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http
     if (theme === 'dark') document.documentElement.classList.add('dark-mode');
   </script>
   <script id="mode-skin">
-    // In fun mode the page wears the game's night-garden skin (see /game/blog-fun.css).
+    // Where the game runs, the page wears its night-garden look (see /game/blog-fun.css).
     (function () {
       var NARROW_PX = ${NARROW_PX};
       var initialMode = ${initialMode.toString().replace(/\n/g, '\n      ')};
-      var saved = null;
-      try { saved = localStorage.getItem('mode'); } catch (e) { /* storage blocked */ }
       var mode = initialMode({
-        saved: saved,
         touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
         width: innerWidth,
-        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       });
       if (mode === 'game') document.documentElement.classList.add('fun');
     })();
@@ -369,12 +365,6 @@ const THEME_SCRIPT = `  <script>
       const isDark = document.documentElement.classList.toggle('dark-mode');
       localStorage.setItem('theme', isDark ? 'dark' : 'light');
     });
-    // Switch between the game skin and the plain page, and remember it, as the home page does.
-    const setMode = (m) => {
-      try { localStorage.setItem('mode', m); } catch (e) { /* storage blocked */ }
-      document.documentElement.classList.toggle('fun', m === 'game');
-    };
-    document.querySelector('.fun-simple').addEventListener('click', () => setMode('simple'));
     // Back to the game's blog room, beside the one who holds this post: the button or esc.
     const backToGame = () => {
       try { sessionStorage.setItem('return-post', location.pathname); } catch (e) { /* storage blocked */ }
@@ -384,7 +374,6 @@ const THEME_SCRIPT = `  <script>
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && document.documentElement.classList.contains('fun')) backToGame();
     });
-    document.querySelector('.fun-on').addEventListener('click', () => setMode('game'));
   </script>`;
 
 const TOGGLE_BUTTON = `<button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
@@ -395,7 +384,6 @@ const TOGGLE_BUTTON = `<button class="theme-toggle" id="theme-toggle" aria-label
 function siteHeader() {
   return `    <div class="fun-bar">
       <a class="fun-back" href="/#/blog">esc · back to the garden</a>
-      <button class="fun-simple" type="button">simple mode</button>
     </div>
     <header>
       <a href="/" class="site-title">arda akman</a>
@@ -405,7 +393,6 @@ function siteHeader() {
         <a class="nav-link" href="https://www.linkedin.com/in/arda-akman/" target="_blank" rel="noopener">linkedin</a>
         <a class="nav-link" href="https://x.com/arda_akmann" target="_blank" rel="noopener">twitter</a>
         ${TOGGLE_BUTTON}
-        <button class="fun-on" type="button">fun mode</button>
       </nav>
     </header>`;
 }

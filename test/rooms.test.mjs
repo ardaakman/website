@@ -1,3 +1,4 @@
+import { NICHE_SHELF } from '../site/game/rooms.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -123,16 +124,13 @@ test('a running jump from the jetty lands on the boat to the island; walking off
   assert.ok(boat.y > GROUND_Y, 'the deck sits a little below the jetty');
 });
 
-test('the island is left by the same boat, waiting off the shore, and has a chest to open', () => {
+test('the island is left by the same boat, waiting off the shore', () => {
   const l = roomLayout('island', []);
   const boat = l.things.find((x) => x.to === 'hub');
   assert.equal(boat.kind, 'boat');
   assert.equal(triggerFor(boat, 'land'), 'travel');
   const gap = ISLAND.shoreX - (boat.x + boat.w);
   assert.ok(gap >= 22 && gap <= 28, `gap ${gap}`);
-  const chest = l.things.find((x) => x.kind === 'chest');
-  assert.ok(chest && chest.x > ISLAND.shoreX);
-  assert.equal(triggerFor(chest, 'up'), 'treasure');
 });
 
 test('critters stay on dry land', () => {
@@ -175,4 +173,34 @@ test('back from a blog post, you stand beside the creature that holds it', async
   assert.deepEqual(returnSpot(things, '/blog/notes/b/'), spot);
   assert.equal(returnSpot(things, '/blog/gone.html'), null);
   assert.equal(returnSpot(things, null), null);
+});
+
+test('the island has a hole by a shovel, not a chest; down into it goes to the burrow', () => {
+  const l = roomLayout('island', []);
+  assert.equal(l.things.some((x) => x.kind === 'chest'), false);
+  const hole = l.things.find((x) => x.kind === 'hole');
+  assert.equal(hole.to, 'burrow');
+  assert.ok(hole.x > ISLAND.shoreX + 20 && hole.x + hole.w < 312, `on the sand: ${hole.x}`);
+  assert.equal(triggerFor(hole, 'down'), 'travel');
+  assert.equal(triggerFor(hole, 'up'), null);
+});
+
+test('the burrow is left up through the same hole, and holds one find per current interest', () => {
+  assert.equal(parseRoute('#/burrow'), 'burrow');
+  assert.ok(content.interests.length >= 3);
+  const l = roomLayout('burrow', content.interests);
+  const exits = l.things.filter((x) => x.to);
+  assert.equal(exits.length, 1);
+  assert.equal(exits[0].kind, 'hole');
+  assert.equal(exits[0].to, 'island');
+  assert.equal(exits[0].back, true);
+  assert.equal(triggerFor(exits[0], 'up'), 'travel');
+  const finds = l.things.filter((x) => x.kind === 'interest');
+  assert.deepEqual(finds.map((f) => f.item.name), content.interests.map((i) => i.name));
+  for (const f of finds) {
+    assert.equal(triggerFor(f, 'up'), 'interest');
+    assert.equal(f.y + f.h, GROUND_Y - NICHE_SHELF, `${f.item.name} sits on a shelf in a niche in the wall, not on the floor`);
+    assert.ok(f.x > exits[0].x + exits[0].w, `${f.item.name} is clear of the way out`);
+  }
+  assert.deepEqual(groundSegments('burrow', l.width), [], 'no bugs underground');
 });

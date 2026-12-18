@@ -59,3 +59,8 @@ test('each person is traveller-sized, with idle and walk frames, and no glasses 
   const looks = PEOPLE.map((p) => SPRITES[`person-${p}`].frames[0].join(''));
   assert.equal(new Set(looks).size, PEOPLE.length);
 });
+
+test('each current interest has a picture for its find in the burrow', async () => {
+  const { content } = await import('../site/game/content.js');
+  for (const i of content.interests) assert.ok(SPRITES[`find-${i.icon}`], `${i.name}: find-${i.icon}`);
+});

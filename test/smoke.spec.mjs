@@ -27,7 +27,7 @@ test('game page loads clean with the guide and toggle', async ({ page }) => {
   await gameReady(page);
   await expect(page.locator('canvas#game')).toBeVisible();
   await expect(page.locator('#guide')).toHaveText(GUIDE);
-  await expect(page.locator('#mode-toggle')).toHaveText('simple mode');
+  await expect(page.locator('#mode-toggle')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -187,14 +187,6 @@ test('if the game never finishes loading, the visitor lands on the simple page',
   await page.waitForURL('**/simple.html', { timeout: 22000 });
 });
 
-test('the simple mode button stays usable on top of the loading screen', async ({ page }) => {
-  await page.route('**/vendor/kaplay.mjs', () => {});
-  await page.goto('/');
-  await expect(page.locator('#loading')).toBeVisible();
-  await page.click('#mode-toggle', { timeout: 3000 });
-  await page.waitForURL('**/simple.html');
-});
-
 test('with many posts the blog room scrolls, and up at a post sign opens the post', async ({ page }) => {
   const posts = Array.from({ length: 12 }, (_, i) => ({ title: `post ${i}`, date: `2026-12-${String(i + 1).padStart(2, '0')}`, url: `/blog/p${i}.html` }));
   await page.route('**/blog/posts.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(posts) }));
@@ -267,23 +259,11 @@ test('walking into the bush by the pond rustles it and hides you in the leaves',
   await page.waitForFunction(() => window.__game.inBush === false, null, { timeout: 2000 });
 });
 
-test('simple mode toggle goes to the simple page and remembers it', async ({ page }) => {
-  await gameReady(page);
-  await page.click('#mode-toggle');
-  await page.waitForURL('**/simple.html');
-  expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('simple');
+test('there is no simple mode button; an old saved simple choice still gets the game', async ({ page }) => {
   await page.goto('/');
-  await page.waitForURL('**/simple.html');
-  // The way back is a "fun mode" button in the top right corner, like "simple mode" on the game.
-  const toggle = page.locator('#mode-toggle');
-  await expect(toggle).toHaveText('fun mode');
-  const box = await toggle.boundingBox();
-  const vw = page.viewportSize().width;
-  expect(box.y).toBeLessThan(40);
-  expect(vw - (box.x + box.width)).toBeLessThan(40);
-  await toggle.click();
-  await page.waitForFunction(() => window.__game?.ready === true);
-  expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('game');
+  await page.evaluate(() => localStorage.setItem('mode', 'simple'));
+  await gameReady(page);
+  await expect(page.locator('#mode-toggle')).toHaveCount(0);
 });
 
 test('a loading screen shows while the game loads, then fades away', async ({ page }) => {
@@ -312,10 +292,10 @@ test('the canvas keeps a whole-number scale on resize', async ({ page }) => {
 
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test('starts in simple mode, with no fun mode button since the game needs a keyboard', async ({ page }) => {
+  test('gets the plain page, since the game needs a keyboard, with no switch to the game', async ({ page }) => {
     await page.goto('/');
     await page.waitForURL('**/simple.html');
-    await expect(page.locator('#mode-toggle')).toBeHidden();
+    await expect(page.locator('#mode-toggle')).toHaveCount(0);
   });
 });
 
@@ -456,18 +436,6 @@ test('sitting on the bench shows how to get up, and the socials hint sits over t
   expect(hintTop).toBeLessThanOrEqual(headTop);
 });
 
-test('simple mode replaces the game in history, and a room address survives the round trip', async ({ page }) => {
-  await gameReady(page);
-  const len = await page.evaluate(() => history.length);
-  await page.click('#mode-toggle');
-  await page.waitForURL('**/simple.html');
-  expect(await page.evaluate(() => history.length)).toBe(len);
-  await page.goto('/#/about');
-  await page.waitForURL('**/simple.html#/about');
-  await page.click('#mode-toggle');
-  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'about');
-});
-
 test('an unknown room address is corrected to the hub address', async ({ page }) => {
   await page.goto('/#/nope');
   await page.waitForFunction(() => window.__game?.ready === true);
@@ -540,14 +508,44 @@ test('secret: falling in the water is harmless, you climb back onto the jetty', 
   expect(await page.evaluate(() => window.__game.room)).toBe('hub');
 });
 
-test('secret: the island chest opens a note', async ({ page }) => {
+test('secret: down the hole by the shovel to the burrow, and back up out of the same hole', async ({ page }) => {
   await openRoom(page, 'island');
   await roomReady(page, 'island');
-  const chest = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'chest'));
-  await walkTo(page, chest.x + chest.w / 2);
+  const hole = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'hole'));
+  await walkTo(page, hole.x + hole.w / 2);
+  await expect(page.locator('#hint')).toContainText('↓');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => location.hash === '#/burrow', null, { timeout: 8000 });
+  await roomReady(page, 'burrow');
+  const exit = await page.evaluate(() => window.__game.things.find((t) => t.to === 'island'));
+  expect(exit.kind).toBe('hole');
+  await walkTo(page, exit.x + exit.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => location.hash === '#/island', null, { timeout: 8000 });
+  await roomReady(page, 'island');
+  const x = await page.evaluate(() => window.__game.player.x);
+  expect(Math.abs(x - (hole.x + hole.w / 2))).toBeLessThan(30); // out of the same hole
+});
+
+test('a bat in the burrow flies off when you walk under it', async ({ page }) => {
+  await openRoom(page, 'burrow');
+  await roomReady(page, 'burrow');
+  const bat = await page.evaluate(() => window.__game.bats[0]);
+  expect(bat.flying).toBe(false);
+  await walkTo(page, bat.homeX);
+  await expect.poll(() => page.evaluate(() => window.__game.bats[0].flying)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__game.sound.played.includes('flap'))).toBe(true);
+});
+
+test('the burrow holds my current interests', async ({ page }) => {
+  await openRoom(page, 'burrow');
+  await roomReady(page, 'burrow');
+  const find = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'interest'));
+  await walkTo(page, find.x + find.w / 2);
+  await expect(page.locator('#hint')).toContainText(find.item.name);
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
-  await expect(page.locator('#panel')).toContainText('island');
+  await expect(page.locator('#panel')).toContainText(find.item.name);
 });
 
 // ---------- first visit: the controls are taught in the world ----------
@@ -614,19 +612,6 @@ test('the walk tip still shows first when a visit starts in another room', async
   await page.keyboard.press('ArrowUp');
   await roomReady(page, 'hub');
   await expect(page.locator('#tip')).toContainText('walk');
-});
-
-test('the island chest stays open once found', async ({ page }) => {
-  await openRoom(page, 'island');
-  await roomReady(page, 'island');
-  const chest = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'chest'));
-  await walkTo(page, chest.x + chest.w / 2);
-  await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#panel')).toBeVisible();
-  await page.reload();
-  await roomReady(page, 'island');
-  await walkTo(page, chest.x + chest.w / 2);
-  await expect(page.locator('#hint')).toContainText('read the note');
 });
 
 test('walking and jumping anywhere counts: no walk tip in the hub afterwards', async ({ page }) => {
@@ -747,8 +732,8 @@ test('turning the sound back on gives a little blip', async ({ page }) => {
   expect((await played(page)).at(-1)).toBe('blip');
 });
 
-// ---------- blog pages in fun mode ----------
-test('a blog post wears the game skin in fun mode, with the lift back to the blog room', async ({ page }) => {
+// ---------- blog pages where the game runs ----------
+test('a blog post wears the game skin, with the way back to the blog room', async ({ page }) => {
   await page.goto('/blog/how-do-models-vote.html');
   const fun = () => page.evaluate(() => document.documentElement.classList.contains('fun'));
   expect(await fun()).toBe(true);
@@ -757,13 +742,8 @@ test('a blog post wears the game skin in fun mode, with the lift back to the blo
   // Dark garden colours, like the game.
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).not.toBe('rgb(255, 255, 255)');
-  // Simple mode from here: the plain page, and the choice is kept.
-  await page.click('.fun-simple');
-  expect(await fun()).toBe(false);
-  await expect(page.locator('.fun-back')).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('simple');
-  await page.reload();
-  expect(await fun()).toBe(false);
+  // No switch to a plain page any more.
+  await expect(page.locator('.fun-simple')).toHaveCount(0);
 });
 
 test('the lift back from a post comes out in the blog room', async ({ page }) => {

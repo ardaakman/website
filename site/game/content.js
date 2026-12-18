@@ -19,12 +19,24 @@ export const content = {
     { id: 'linkedin', label: 'linkedin', url: 'https://www.linkedin.com/in/arda-akman/' },
     { id: 'twitter', label: 'twitter', url: 'https://x.com/arda_akmann' },
   ],
-  // The note in the island's chest.
-  secret: {
-    text: 'You found the island. Most visitors never get past the garden, so this one is just for you: thanks for poking around. If you made it this far, tell me how you found it.',
-    label: 'tell me on Twitter',
-    url: 'https://x.com/arda_akmann',
-  },
+  // Current interests, in the burrow under the island. Each is a find dug out of the floor; `icon`
+  // picks its picture (book, robot, ballot).
+  interests: [
+    {
+      id: 'history', name: 'history', icon: 'book',
+      text: 'I like history a lot. <em>The Crusades Through Arab Eyes</em> is one of my favorite books.',
+    },
+    {
+      id: 'robots', name: 'robots', icon: 'robot',
+      text: "Lately I've been looking more into robots. If you have good learning sources in robotics, send them my way.",
+      label: 'DM me on Twitter', url: 'https://x.com/arda_akmann',
+    },
+    {
+      id: 'politics', name: 'politics', icon: 'ballot',
+      text: 'I enjoy politics. Before the 2026 midterms I handed real ballots to AI models to see how they vote.',
+      label: 'read "How do models vote?"', url: '/blog/how-do-models-vote.html',
+    },
+  ],
   // The island's hammock.
   hammock: {
     text: 'A hammock at sunset. Nothing to do here but listen to the waves. Stay as long as you like.',

@@ -11,13 +11,13 @@ test('the "How do models vote?" post is in the blog, with every chart it shows',
   assert.match(md, /x\.com\/arda_akmann\/status\/2117323897792274889/, 'links to the original on X');
 });
 
-test('blog pages wear the game skin in fun mode, picked the same way as the home page', async () => {
+test('blog pages wear the game skin exactly where the game runs, picked as the home page does', async () => {
   const { initialMode } = await import('../site/game/mode.js');
   for (const file of ['site/blog/how-do-models-vote.html', 'site/blog/index.html']) {
     const html = readFileSync(file, 'utf8');
     assert.match(html, /<link rel="stylesheet" href="\/game\/blog-fun\.css" \/>/, file);
     assert.match(html, /<a class="fun-back" href="\/#\/blog">/, file);
-    assert.match(html, /<button class="fun-simple" type="button">simple mode<\/button>/, file);
+    assert.doesNotMatch(html, /simple mode|fun mode/, `${file}: no mode switch`);
     const script = html.match(/<script id="mode-skin">([\s\S]*?)<\/script>/)?.[1];
     assert.ok(script, `${file}: a mode script in the head`);
     for (const saved of [null, 'game', 'simple']) {

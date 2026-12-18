@@ -1,9 +1,7 @@
-// Pick the start mode. A saved choice wins. Without one, devices that
-// cannot play well (touch, narrow, reduced motion) start in simple mode.
+// Pick the page for this device. There is no button to switch: a keyboard device gets the game,
+// and touch or narrow screens, which cannot play it, get the plain page.
 export const NARROW_PX = 700;
 
-export function initialMode({ saved, touch, width, reducedMotion }) {
-  if (saved === 'game' || saved === 'simple') return saved;
-  if (touch || width < NARROW_PX || reducedMotion) return 'simple';
-  return 'game';
+export function initialMode({ touch, width }) {
+  return touch || width < NARROW_PX ? 'simple' : 'game';
 }

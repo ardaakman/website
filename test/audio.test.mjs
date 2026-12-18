@@ -17,6 +17,7 @@ test('each passage has its own sound, the same going in and coming out', () => {
   assert.equal(passageSound('lift'), 'clank');
   assert.equal(passageSound('moth'), 'flap');
   assert.equal(passageSound('boat'), 'bell');
+  assert.equal(passageSound('hole'), 'dig');
 });
 
 test('steps sound like what you walk on: wood on the jetty and boat, sand on the island', () => {

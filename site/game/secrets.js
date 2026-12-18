@@ -1,7 +1,8 @@
 // Scenery for the pond at the hub's right end and the secret island: the jetty and water, the
-// boats, the island's sunset shore, the treasure chest, the bush and the link signposts.
+// boats, the island's sunset shore and its hole, the burrow below, the bush and the speech bubbles.
 import { GROUND_Y, H } from './world.js';
 import { seeded } from './scenery.js';
+import { makeBat, stepBat, eyesOpen } from './cave.js';
 
 const WATER = { deep: '#1f5d73', mid: '#2f7f92', light: '#7fd0d6', foam: '#e6fbf7' };
 const WOOD = { mid: '#a8703f', dark: '#6e4527', light: '#d39a5c' };
@@ -214,24 +215,166 @@ export function addShore(k, { width, seed, shoreX }) {
   }]);
 }
 
-// A wooden treasure chest; `open` (0..1) lifts the lid and lets the light out.
-export function drawChest(k, t, open) {
+// The island's hole: a dark pit in the sand with a heap of dug sand beside it, and the shovel
+// stuck in the heap.
+export function drawHole(k, t) {
   const col = (h) => k.Color.fromHex(h);
-  const x = t.x;
-  const y = GROUND_Y - 10;
-  if (open > 0) {
-    k.drawCircle({ pos: k.vec2(x + 9, y - 2), radius: 6 + open * 14, color: col('#ffe066'), opacity: 0.18 * open });
-  } else {
-    k.drawCircle({ pos: k.vec2(x + 9, y + 2), radius: 12 + Math.sin(k.time() * 2) * 2, color: col('#ffe066'), opacity: 0.08 });
-  }
-  k.drawRect({ pos: k.vec2(x, y), width: 18, height: 10, color: col(WOOD.mid) });
-  k.drawRect({ pos: k.vec2(x, y), width: 18, height: 1, color: col(WOOD.light) });
-  k.drawRect({ pos: k.vec2(x + 3, y), width: 2, height: 10, color: col('#9a6b35') });
-  k.drawRect({ pos: k.vec2(x + 13, y), width: 2, height: 10, color: col('#9a6b35') });
-  const lid = Math.round(open * 6);
-  k.drawRect({ pos: k.vec2(x - 1, y - 5 - lid), width: 20, height: 5, color: col(WOOD.dark) });
-  k.drawRect({ pos: k.vec2(x - 1, y - 5 - lid), width: 20, height: 1, color: col(WOOD.light) });
-  k.drawRect({ pos: k.vec2(x + 8, y - 2 - lid), width: 3, height: 3, color: col('#e0b060') });
-  if (open > 0.5) k.drawRect({ pos: k.vec2(x + 2, y - 1), width: 14, height: 2, color: col('#ffe066') });
+  const cx = t.x + t.w / 2;
+  const y = GROUND_Y;
+  k.drawEllipse({ pos: k.vec2(cx, y + 1), radiusX: t.w / 2 + 2, radiusY: 4, color: col('#c9a86e') });
+  k.drawEllipse({ pos: k.vec2(cx, y + 1), radiusX: t.w / 2, radiusY: 3, color: col('#2a1a12') });
+  k.drawEllipse({ pos: k.vec2(cx, y + 2), radiusX: t.w / 2 - 3, radiusY: 2, color: col('#120a06') });
+  // The heap of dug sand, right of the hole.
+  const hx = t.x + t.w + 4;
+  k.drawEllipse({ pos: k.vec2(hx + 5, y), radiusX: 8, radiusY: 4, color: col('#e8c98a') });
+  k.drawRect({ pos: k.vec2(hx, y - 2), width: 3, height: 1, color: col('#f6e6b8') });
+  // The shovel, leaning a little: grip, wooden handle, metal blade in the sand.
+  const sx = hx + 6;
+  k.drawRect({ pos: k.vec2(sx - 2, y - 22), width: 5, height: 2, color: col(WOOD.dark) });
+  k.drawRect({ pos: k.vec2(sx, y - 20), width: 2, height: 15, color: col(WOOD.mid) });
+  k.drawRect({ pos: k.vec2(sx, y - 20), width: 1, height: 15, color: col(WOOD.light) });
+  k.drawRect({ pos: k.vec2(sx - 2, y - 6), width: 6, height: 5, color: col('#9aa6ad') });
+  k.drawRect({ pos: k.vec2(sx - 2, y - 6), width: 6, height: 1, color: col('#d6dde0') });
+}
+
+// The burrow under the island: a dark, spooky cave. Rough rock with stalactites, torches on the
+// walls, mist on the floor, the light falling through the hole in the roof at `shaftX`, and its
+// beings: bats that fly off when you walk under them, eyes in the cracks that shut when you come
+// near, and a spider on a thread. `playerX()` gives where you are; `onStartle` runs when a bat
+// takes off. Returns the bats, for the tests.
+export function addBurrow(k, { width, shaftX, playerX, onStartle }) {
+  const col = (h) => k.Color.fromHex(h);
+  const rnd = seeded('burrow');
+  const ROOF = 8;
+  const roots = Array.from({ length: 6 }, () => ({ x: 50 + rnd() * (width - 60), len: 8 + rnd() * 18, p: rnd() * 6 }));
+  const stones = Array.from({ length: 30 }, () => ({ x: rnd() * width, y: 16 + rnd() * (GROUND_Y - 26), w: 2 + Math.round(rnd() * 4), c: rnd() < 0.5 ? '#2a2030' : '#352838' }));
+  const drips = Array.from({ length: 12 }, () => ({ x: 46 + rnd() * (width - 50), len: 4 + Math.round(rnd() * 12), w: 3 + Math.round(rnd() * 3) }));
+  const mounds = [[-6, 10], [60, 5], [width - 26, 9], [width - 4, 13]].map(([x, h]) => ({ x, h }));
+  const cracks = [{ x: 70, y: 84 }, { x: 146, y: 58 }, { x: 252, y: 42 }, { x: 306, y: 92 }].map((c, i) => ({ ...c, p: i * 1.3 }));
+  const torches = [60, 128, 200, 272];
+  const bats = [110, 182, 300].map((x) => makeBat(x, ROOF + 4));
+  const mist = Array.from({ length: 7 }, () => ({ x: rnd() * width, w: 30 + rnd() * 40, s: 3 + rnd() * 4 }));
+  const drops = drips.slice(0, 4).map((d, i) => ({ d, t: i * 1.7 }));
+  const bands = ['#0b0910', '#100c15', '#15101a', '#1a1420', '#1f1824'];
+
+  // Back wall, cracks with eyes, torch light, the shaft of daylight.
+  k.add([k.z(-100), {
+    draw() {
+      const t = k.time();
+      const band = Math.ceil(GROUND_Y / bands.length);
+      bands.forEach((c, i) => k.drawRect({ pos: k.vec2(-10, i * band), width: width + 20, height: band + 1, color: col(c) }));
+      for (const s of stones) k.drawRect({ pos: k.vec2(Math.round(s.x), Math.round(s.y)), width: s.w, height: 2, color: col(s.c) });
+      for (const m of mounds) {
+        for (let y = 0; y < m.h * 2; y += 2) {
+          const w = Math.round((m.h * 2 - y) * 1.2);
+          k.drawRect({ pos: k.vec2(m.x + 12 - w / 2, GROUND_Y - y - 2), width: w, height: 2, color: col('#241c2a') });
+        }
+      }
+      const px = playerX();
+      for (const c of cracks) {
+        // A jagged crack in the rock.
+        k.drawRect({ pos: k.vec2(c.x - 5, c.y - 1), width: 11, height: 3, color: col('#050307') });
+        k.drawRect({ pos: k.vec2(c.x - 3, c.y - 3), width: 4, height: 2, color: col('#050307') });
+        k.drawRect({ pos: k.vec2(c.x + 1, c.y + 2), width: 3, height: 2, color: col('#050307') });
+        k.drawRect({ pos: k.vec2(c.x - 7, c.y + 1), width: 2, height: 1, color: col('#050307') });
+        if (eyesOpen(c, px, t)) {
+          k.drawRect({ pos: k.vec2(c.x - 2, c.y), width: 1, height: 1, color: col('#e8ff80') });
+          k.drawRect({ pos: k.vec2(c.x + 2, c.y), width: 1, height: 1, color: col('#e8ff80') });
+        }
+      }
+      for (const x of torches) {
+        const f = Math.sin(t * 11 + x) * 1.5 + Math.sin(t * 17 + x * 2);
+        k.drawCircle({ pos: k.vec2(x, GROUND_Y - 50), radius: 46 + f * 2, color: col('#ff8a3a'), opacity: 0.07 });
+        k.drawCircle({ pos: k.vec2(x, GROUND_Y - 50), radius: 24 + f, color: col('#ffb060'), opacity: 0.1 });
+      }
+      k.drawRect({ pos: k.vec2(shaftX - 8, 0), width: 16, height: GROUND_Y, color: col('#ffcf8a'), opacity: 0.1 });
+      k.drawRect({ pos: k.vec2(shaftX - 4, 0), width: 8, height: GROUND_Y, color: col('#ffe9a8'), opacity: 0.1 });
+      for (let i = 0; i < 6; i++) {
+        const dy = (t * 8 + i * 27) % GROUND_Y;
+        k.drawRect({ pos: k.vec2(Math.round(shaftX - 5 + ((i * 7) % 11)), Math.round(dy)), width: 1, height: 1, color: col('#fff6d6'), opacity: 0.6 });
+      }
+    },
+  }]);
+
+  // The roof with its stalactites and roots, the floor, the torches, the spider and the bats.
+  k.add([k.z(-7), {
+    update() {
+      const px = playerX();
+      for (const b of bats) if (stepBat(b, k.dt(), px)) onStartle?.();
+    },
+    draw() {
+      const t = k.time();
+      k.drawRect({ pos: k.vec2(-10, 0), width: width + 20, height: ROOF, color: col('#07050a') });
+      k.drawRect({ pos: k.vec2(shaftX - 9, 0), width: 18, height: ROOF, color: col('#f7ae6b') });
+      for (const d of drips) {
+        for (let y = 0; y < d.len; y += 2) {
+          const w = Math.max(1, Math.round(d.w * (1 - y / d.len)));
+          k.drawRect({ pos: k.vec2(Math.round(d.x - w / 2), ROOF + y), width: w, height: 2, color: col(y === 0 ? '#2a2030' : '#1c1622') });
+        }
+      }
+      // A drop of water falls from a stalactite now and then.
+      for (const o of drops) {
+        const p = (t + o.t) % 5;
+        if (p < 1) k.drawRect({ pos: k.vec2(Math.round(o.d.x), Math.round(ROOF + o.d.len + p * p * (GROUND_Y - ROOF - o.d.len))), width: 1, height: 2, color: col('#9fd8f0'), opacity: 0.7 });
+      }
+      for (const r of roots) {
+        for (let y = ROOF; y < ROOF + r.len; y += 2) {
+          k.drawRect({ pos: k.vec2(Math.round(r.x + Math.sin(y * 0.3 + r.p + t * 0.6)), y), width: 1, height: 2, color: col('#4a3020') });
+        }
+      }
+      // The spider lets itself down and climbs back up its thread.
+      const sy = ROOF + 26 + Math.round(Math.sin(t * 0.7) * 16);
+      k.drawRect({ pos: k.vec2(222, ROOF), width: 1, height: sy - ROOF, color: col('#c8c0d8'), opacity: 0.4 });
+      k.drawRect({ pos: k.vec2(220, sy), width: 5, height: 3, color: col('#4a3a54') });
+      for (const [lx, ly] of [[218, sy], [226, sy], [218, sy + 2], [226, sy + 2]]) k.drawRect({ pos: k.vec2(lx, ly + (Math.floor(t * 4) % 2)), width: 1, height: 1, color: col('#4a3a54') });
+      k.drawRect({ pos: k.vec2(221, sy + 1), width: 1, height: 1, color: col('#ff5a5a') });
+      k.drawRect({ pos: k.vec2(223, sy + 1), width: 1, height: 1, color: col('#ff5a5a') });
+      // The floor: packed dark earth, a little sand under the shaft.
+      k.drawRect({ pos: k.vec2(-10, GROUND_Y), width: width + 20, height: 40, color: col('#151018') });
+      k.drawRect({ pos: k.vec2(-10, GROUND_Y), width: width + 20, height: 2, color: col('#2e2434') });
+      k.drawEllipse({ pos: k.vec2(shaftX, GROUND_Y), radiusX: 14, radiusY: 3, color: col('#c9a86e') });
+      for (const x of torches) {
+        const y = GROUND_Y - 46;
+        const f = Math.floor(t * 10 + x) % 3;
+        k.drawRect({ pos: k.vec2(x - 3, y + 8), width: 7, height: 2, color: col('#3a3440') });
+        k.drawRect({ pos: k.vec2(x - 1, y + 2), width: 3, height: 9, color: col(WOOD.dark) });
+        k.drawRect({ pos: k.vec2(x - 2, y - 3 - f), width: 5, height: 5 + f, color: col('#ff7a2a') });
+        k.drawRect({ pos: k.vec2(x - 1, y - 2 - f), width: 3, height: 4 + f, color: col('#ffc04a') });
+        k.drawRect({ pos: k.vec2(x, y - (f === 1 ? 1 : 0)), width: 1, height: 2, color: col('#fff2b0') });
+        const e = (t * 0.9 + x * 0.01) % 1;
+        k.drawRect({ pos: k.vec2(Math.round(x + Math.sin(e * 9 + x) * 3), Math.round(y - 6 - e * 26)), width: 1, height: 1, color: col('#ffb060'), opacity: 1 - e });
+      }
+      for (const b of bats) {
+        const x = Math.round(b.x);
+        const y = Math.round(b.y);
+        if (!b.flying) {
+          // Hanging upside down, wings folded.
+          k.drawRect({ pos: k.vec2(x - 1, y - 4), width: 3, height: 6, color: col('#3e3048') });
+          k.drawRect({ pos: k.vec2(x - 2, y - 3), width: 5, height: 3, color: col('#3e3048') });
+          k.drawRect({ pos: k.vec2(x - 1, y + 1), width: 1, height: 1, color: col('#ff5a5a') });
+          k.drawRect({ pos: k.vec2(x + 1, y + 1), width: 1, height: 1, color: col('#ff5a5a') });
+        } else {
+          const up = Math.floor(t * 16) % 2 === 0;
+          k.drawRect({ pos: k.vec2(x - 1, y - 1), width: 3, height: 3, color: col('#3e3048') });
+          k.drawRect({ pos: k.vec2(x - 5, y + (up ? -2 : 1)), width: 4, height: 2, color: col('#3e3048') });
+          k.drawRect({ pos: k.vec2(x + 2, y + (up ? -2 : 1)), width: 4, height: 2, color: col('#3e3048') });
+          k.drawRect({ pos: k.vec2(x - 1, y), width: 1, height: 1, color: col('#ff5a5a') });
+          k.drawRect({ pos: k.vec2(x + 1, y), width: 1, height: 1, color: col('#ff5a5a') });
+        }
+      }
+    },
+  }]);
+
+  // Low mist drifting over the floor, in front of you.
+  k.add([k.z(6), {
+    draw() {
+      const t = k.time();
+      for (const m of mist) {
+        const x = ((m.x + t * m.s) % (width + 80)) - 40;
+        k.drawEllipse({ pos: k.vec2(x, GROUND_Y - 2), radiusX: m.w / 2, radiusY: 4, color: col('#b8a8d8'), opacity: 0.07 });
+      }
+    },
+  }]);
+  return { bats };
 }
 

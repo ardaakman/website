@@ -33,7 +33,7 @@ body.ready { visibility: visible; }
   color: var(--pale); text-shadow: 0 0 12px rgba(255, 233, 168, 0.35);
   pointer-events: none;
 }
-#mode-toggle {
+#sound-toggle {
   position: fixed; top: 16px; right: 18px; z-index: 60; /* above the loading screen */
   font: 500 12px var(--mono); letter-spacing: 0.08em;
   color: var(--pale); background: rgba(8, 24, 20, 0.6);
@@ -41,17 +41,7 @@ body.ready { visibility: visible; }
   padding: 7px 12px; cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-#mode-toggle, #sound-toggle {
-  position: fixed; top: 16px; right: 18px; z-index: 60; /* above the loading screen */
-  font: 500 12px var(--mono); letter-spacing: 0.08em;
-  color: var(--pale); background: rgba(8, 24, 20, 0.6);
-  border: 1px solid rgba(244, 241, 224, 0.4); border-radius: 2px;
-  padding: 7px 12px; cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-#sound-toggle { right: 136px; }
-#sound-toggle:hover, #sound-toggle:focus-visible,
-#mode-toggle:hover, #mode-toggle:focus-visible { border-color: var(--pale); box-shadow: 0 0 12px rgba(255, 233, 168, 0.35); outline: none; }
+#sound-toggle:hover, #sound-toggle:focus-visible { border-color: var(--pale); box-shadow: 0 0 12px rgba(255, 233, 168, 0.35); outline: none; }
 
 #guide {
   position: fixed; left: 18px; bottom: 16px;

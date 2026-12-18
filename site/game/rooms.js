@@ -2,7 +2,7 @@
 import { PASSAGES, GROUND_Y, POND, HUB_WIDTH, DECK_Y } from './world.js';
 
 export { POND, HUB_WIDTH };
-export const ROOMS = ['hub', 'about', 'projects', 'blog', 'socials', 'island'];
+export const ROOMS = ['hub', 'about', 'projects', 'blog', 'socials', 'island', 'burrow'];
 
 // The island: open sea on the left with the boat, a sandy shore from shoreX on.
 export const ISLAND = { shoreX: 112, boatX: 36, boatW: 52 };
@@ -37,11 +37,14 @@ export function groundSegments(room, width) {
   if (room === 'socials') return [[SOCIALS_EDGE + 6, width - 8]];
   if (room === 'blog') return [[46, width - 8]];
   if (room === 'island') return [[ISLAND.shoreX + 30, width - 10]];
+  if (room === 'burrow') return []; // no bugs underground
   return [[44, width - 8]];
 }
 
 // The way back, at the left end of the room. Same kind as the entrance that leads in.
 function exitFor(room) {
+  // The burrow under the island: you leave up through the hole you dropped in by.
+  if (room === 'burrow') return { id: 'burrow-exit', kind: 'hole', to: 'island', back: true, x: 16, y: GROUND_Y - 6, w: 24, h: 6 };
   const kind = PASSAGES[room];
   const base = { id: `${room}-exit`, kind, to: 'hub', back: true };
   if (kind === 'boat') return { ...base, x: ISLAND.boatX, y: DECK_Y, w: ISLAND.boatW, h: 6 };
@@ -53,14 +56,23 @@ function exitFor(room) {
 
 // width = max(320, 64 + 72 per item). Things stand on the ground, spaced 72 px.
 // The socials room has a creature per link on the walkway, with the bench beside them.
+// How high the burrow's wall niches hold their finds above the floor.
+export const NICHE_SHELF = 18;
+
 export function roomLayout(room, items) {
   const exit = exitFor(room);
   if (room === 'island') {
     return { width: 320, things: [
       exit,
-      { id: 'chest', kind: 'chest', x: 236, y: GROUND_Y - 12, w: 18, h: 12 },
+      // A hole dug in the sand, with the shovel stuck beside it. Down it is the burrow.
+      { id: 'hole', kind: 'hole', to: 'burrow', x: 228, y: GROUND_Y - 4, w: 20, h: 4 },
       { id: 'hammock', kind: 'bench', x: 156, y: GROUND_Y - 10, w: 30, h: 10, hammock: true },
     ] };
+  }
+  if (room === 'burrow') {
+    // One find per current interest, each on the shelf of a niche carved in the wall.
+    const finds = items.map((item, i) => ({ id: `find-${item.id}`, kind: 'interest', x: 84 + i * 72, y: GROUND_Y - NICHE_SHELF - 12, w: 16, h: 12, item }));
+    return { width: 320, things: [exit, ...finds] };
   }
   if (room === 'socials') {
     const signs = items.map((l, i) => ({

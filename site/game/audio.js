@@ -12,7 +12,7 @@ export function waveLevel(room, x, pondX) {
 }
 
 // Each passage has its own sound, played when you go in and again when you come out.
-const PASSAGE = { door: 'creak', gate: 'gate', lift: 'clank', moth: 'flap', boat: 'bell' };
+const PASSAGE = { door: 'creak', gate: 'gate', lift: 'clank', moth: 'flap', boat: 'bell', hole: 'dig' };
 export function passageSound(kind) {
   return PASSAGE[kind] ?? 'whoosh';
 }
@@ -206,6 +206,9 @@ export function createAudio({ muted = false } = {}) {
       hiss({ dur: 0.2, freq: 1200, vol: 0.15 * waves, sweep: 400 });
     },
     blip: () => tone({ f0: 660, f1: 990, dur: 0.1, vol: 0.08, type: 'sine' }),
+    dig: () => {
+      for (let i = 0; i < 3; i++) hiss({ dur: 0.1, freq: 1800, type: 'bandpass', vol: 0.3, at: i * 0.12 });
+    },
     // Creature voices.
     talk: () => {
       for (let i = 0; i < 3; i++) tone({ f0: 500 + Math.random() * 300, dur: 0.06, at: i * 0.08, vol: 0.06, type: 'triangle' });

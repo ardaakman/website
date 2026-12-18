@@ -14,10 +14,13 @@ export const PALETTE = {
   U: '#2c3e5c', // tunic
   m: '#3d5478', // tunic light
   b: '#3a2a20', // boots
-  W: '#f3e6c8', // moth wing
-  L: '#b9a3d6', // moth wing band
-  E: '#7a5aa8', // moth eye spot
-  F: '#d8c19a', // moth fuzz
+  W: '#f3e6c8', // cream (bug shine, the baker's apron)
+  L: '#b9a3d6', // lavender (the scholar's robe)
+  E: '#7a5aa8', // purple (the scholar's robe)
+  F: '#f4f1e0', // moth fuzz
+  J: '#d4f2c4', // luna moth wing
+  K: '#8fd19a', // luna moth wing edge and tails
+  Z: '#ffcf6b', // luna moth eyespot
   C: '#4aa3c8', // bug shell
   D: '#2b6f8f', // bug shell dark
   g: '#fff3c4', // glow
@@ -249,9 +252,14 @@ function mothFrame(t) {
       if (bodyAt(x, y)) { row += y === 4 || y === 12 ? 'k' : 'F'; continue; }
       if (edge) { row += 'k'; continue; }
       const lx = x < 11 ? x : W - 1 - x;
-      row += Math.hypot(lx - 4, y - t) < 1.6 ? 'E' : lx < 3 || Math.hypot(lx - 4, y - t) < 2.6 ? 'L' : 'W';
+      row += Math.hypot(lx - 4, y - t) < 1.6 ? 'Z' : lx < 3 || Math.hypot(lx - 4, y - t) < 2.6 ? 'K' : 'J';
     }
     rows.push(row);
+  }
+  // A luna moth's two long tails, trailing below the body and swaying as the wings beat.
+  const sway = t < 7 ? 0 : 1;
+  for (const [y, lx] of [[13, 8 + sway], [14, 8 + sway], [15, 7 + sway]]) {
+    rows[y] = [...rows[y]].map((ch, x) => (x === lx || x === W - 1 - lx ? 'K' : ch)).join('');
   }
   return rows;
 }
@@ -272,6 +280,19 @@ const crab = [
   ['R......R', '.Rk..kR.', '.kRRRRk.', 'kRrRRrRk', '.kkkkkk.', '.k.kk.k.'],
 ];
 const crabFrames = [...crab, flash(crab[0])];
+
+// ---------- finds in the burrow (12 x 12), one per current interest ----------
+const finds = {
+  // An old red book with a gold clasp.
+  book: ['............', '..kkkkkkkk..', '.kRRRRRRRqk.', '.kRrrrrrRqk.', '.kRRRRRRRqk.', '.kRRiiRRRqk.',
+    '.kRRiiRRRqk.', '.kRRRRRRRqk.', '.kRrrrrrRqk.', '.kRRRRRRRqk.', '..kkkkkkkk..', '............'],
+  // A small round robot with an antenna and one bright eye.
+  robot: ['.....k......', '.....y......', '...kkkkkk...', '..kttttttk..', '..ktkYYktk..', '..kttttttk..',
+    '...kkkkkk...', '.kkTTTTTTkk.', 'kTkTiTTiTkTk', '..kTTTTTTk..', '..kTk..kTk..', '..kk....kk..'],
+  // A ballot box with a paper going in.
+  ballot: ['....kkkk....', '....kqqk....', '....kqOk....', '.kkkkqqkkkk.', '.kCCkkkkCCk.', '.kCCCCCCCCk.',
+    '.kCGGGGGGCk.', '.kCGRGRGGCk.', '.kCGGGGGGCk.', '.kCCCCCCCCk.', '.kDDDDDDDDk.', '.kkkkkkkkkk.'],
+};
 
 // ---------- link glyphs (7 x 7), in the socials creatures' speech bubbles ----------
 const glyphs = {
@@ -307,6 +328,7 @@ export const SPRITES = {
   'creature-hedgehog': { frames: hedgehog },
   bench: { frames: [bench] },
   lantern: { frames: lantern },
+  ...Object.fromEntries(Object.entries(finds).map(([name, f]) => [`find-${name}`, { frames: [f] }])),
   'glyph-github': { frames: [glyphs.github] },
   'glyph-linkedin': { frames: [glyphs.linkedin] },
   'glyph-twitter': { frames: [glyphs.twitter] },

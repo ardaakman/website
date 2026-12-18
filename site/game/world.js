@@ -11,8 +11,9 @@ export const SPAWN = { x: 14, y: GROUND_Y - 16 };
 export const PASSAGES = { about: 'door', socials: 'moth', blog: 'lift', projects: 'gate', island: 'boat' };
 // What takes you through a passage: going in, and coming back the same way. 'land' means
 // landing on the boat's deck.
-const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', moth: 'up', boat: 'land' };
-const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', moth: 'down', boat: 'land' };
+// The island's hole: down into it, and up out through the burrow's roof.
+const ENTER_KEY = { door: 'up', gate: 'up', lift: 'down', moth: 'up', boat: 'land', hole: 'down' };
+const LEAVE_KEY = { door: 'up', gate: 'up', lift: 'up', moth: 'down', boat: 'land', hole: 'up' };
 
 // The hub runs on past the first screen to a pond: grass, a wooden jetty, then water with a
 // boat a running jump off the jetty's end. The gap is wide enough that walking off the end
@@ -34,7 +35,7 @@ export const THINGS = [
 const RULES = {
   linksign: { up: 'link' },
   bench: { up: 'hello' },
-  chest: { up: 'treasure' },
+  interest: { up: 'interest' },
   stone: { up: 'read' },
   shrine: { up: 'project' },
   stele: { up: 'post' },
