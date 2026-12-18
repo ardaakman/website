@@ -53,6 +53,7 @@ export const PALETTE = {
   h: '#2b2b33', // black hair
   l: '#4a4a58', // black hair light
   B: '#ff8f5c', // orange scarf
+  s: '#a9b0bc', // wolf grey
 };
 
 // ---------- character (12 x 16) ----------
@@ -273,6 +274,17 @@ const bug = [
 // A plain white silhouette, flashed when the bug is hit.
 const flash = (f) => f.map((r) => r.replace(/[^.]/g, 'G'));
 const bugFrames = [...bug, flash(bug[0])];
+// The other rooms' bugs: the same beetle in other shell colours (shell, shell shade).
+const shell = (light, dark) => bugFrames.map((f) => f.map((r) => r.replace(/C/g, light).replace(/D/g, dark)));
+const bugKinds = { red: shell('R', 'k'), gold: shell('i', 'I'), violet: shell('L', 'E'), green: shell('v', 'V') };
+
+// ---------- the wolf in the blog room (16 x 10), facing right, 2 walking frames ----------
+const wolfTop = ['..........k.k...', '.........ksksk..', 'k........ksssssk', 'sk.......ksseskk',
+  'ksk.kkkkkksssssk', '.kslsssssssssWk.', '..kssssssssWWk..', '..ksWWWWWWsk....'];
+const wolf = [
+  [...wolfTop, '..k.k.....k.k...', '..k.k.....k.k...'],
+  [...wolfTop, '...k.k...k.k....', '...k.k...k.k....'],
+];
 
 // ---------- island crab (8 x 6), walks sideways like the bug ----------
 const crab = [
@@ -320,6 +332,8 @@ export const SPRITES = {
   slash: { frames: slash, anims: { swing: { from: 0, to: 2, speed: 20 } } },
   moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
   bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
+  ...Object.fromEntries(Object.entries(bugKinds).map(([name, frames]) => [`bug-${name}`, { frames }])),
+  wolf: { frames: wolf },
   crab: { frames: crabFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   ...Object.fromEntries(Object.entries(PEOPLE_SPRITES).map(([name, frames]) => [`person-${name}`, {
     frames,

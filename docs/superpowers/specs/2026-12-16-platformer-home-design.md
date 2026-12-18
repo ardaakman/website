@@ -144,3 +144,10 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 - **The burrow holds Arda's current interests** (`content.interests`): one find per interest dug out of the floor, softly glowing (a red book, a small robot, a ballot box). ↑ opens its note, with a link where there is one. The first three come from his bio and blog: history, robots, politics. Warm earth, hanging roots, glowing mushrooms and glowworms; no bugs underground.
 - **The burrow is spooky** (feedback: the mounds looked unnatural). Each find sits on a stone shelf in an arched niche carved in the wall. Torches flicker on the walls with embers; stalactites drip; mist drifts over the floor. Its beings: bats hang from the roof and fly a loop when you walk under them (`flap`); eyes glow in cracks, blink, and shut when you come near; a spider climbs up and down its thread. Logic in `cave.js`.
 - **The moth is now a luna moth**, pale leaf green with gold eyespots and two long tails, with a soft green glow, to match the garden.
+
+## Round 14 (2026-12-18): playtest feedback
+
+- Island: waves break with a `surf` crash at each swell, and the waves are louder. The far sea and the near water are one set of bands (`seaColor`), so the sea has no seam. The hole sits lower, in front of the crabs, and the crabs keep off it.
+- The blog room, down the lift, is the garden by moonlight (`caveTheme('blog')`), and a wolf roams it.
+- Each room has its own bug: blue (hub), ladybird (about), gold (projects), violet (blog), green (socials), crabs (island).
+- The burrow has three torches.

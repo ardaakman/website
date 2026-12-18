@@ -800,3 +800,17 @@ test('the animals in the socials room wander too', async ({ page }) => {
   expect(x0.length).toBe(3);
   await expect.poll(async () => (await animals()).some((x, i) => Math.abs(x - x0[i]) > 10), { timeout: 15000 }).toBe(true);
 });
+
+test('a wolf roams the blog room', async ({ page }) => {
+  await openRoom(page, 'blog');
+  await roomReady(page, 'blog');
+  const x0 = await page.evaluate(() => window.__game.wolf.x);
+  await expect.poll(() => page.evaluate((x) => Math.abs(window.__game.wolf.x - x), x0), { timeout: 15000 }).toBeGreaterThan(10);
+});
+
+test('on the island the waves break with a crash of surf', async ({ page }) => {
+  await openRoom(page, 'island');
+  await roomReady(page, 'island');
+  await page.keyboard.press('ArrowRight'); // sound starts on the first key
+  await expect.poll(() => page.evaluate(() => window.__game.sound.played.includes('surf')), { timeout: 20000 }).toBe(true);
+});

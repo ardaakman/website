@@ -64,3 +64,13 @@ test('each current interest has a picture for its find in the burrow', async () 
   const { content } = await import('../site/game/content.js');
   for (const i of content.interests) assert.ok(SPRITES[`find-${i.icon}`], `${i.name}: find-${i.icon}`);
 });
+
+test('each room has its own kind of bug, and the blog room has a wolf', async () => {
+  const { critterSprite } = await import('../site/game/critters.js');
+  const rooms = ['hub', 'about', 'projects', 'blog', 'socials', 'island'];
+  const names = rooms.map(critterSprite);
+  assert.equal(new Set(names).size, rooms.length, names.join(' '));
+  for (const n of names) assert.ok(SPRITES[n], n);
+  assert.equal(critterSprite('island'), 'crab');
+  assert.equal(SPRITES.wolf.frames.length, 2);
+});

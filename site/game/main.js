@@ -71,7 +71,7 @@ async function boot() {
   const { SPRITES, PALETTE } = sprites;
   const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
   const EDGE = 6; // how far the side walls stand inside the room
-  const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
+  const { makeCritter, stepCritter, hitCritter, CRITTER, critterSprite } = critterLib;
   const { makeVillager, stepVillager, CREATURE_SPEED } = villagers;
   const { parseRoute, hashFor, roomLayout, groundSegments, returnSpot, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
@@ -438,7 +438,7 @@ async function boot() {
       } else if (t.kind === 'hole') {
         // On the island, the pit and the shovel; in the burrow, the roof hole is part of the scenery.
         objs[t.id] = {};
-        if (!t.back) k.add([k.z(-6), { draw() { drawHole(k, t); } }]);
+        if (!t.back) k.add([k.z(8.5), { draw() { drawHole(k, t); } }]); // in front of the crabs
       } else if (t.kind === 'interest') {
         // A find in a niche carved in the wall: a dark arched hollow, a stone shelf, a faint glow.
         objs[t.id] = { hop: 0 };
@@ -530,6 +530,20 @@ async function boot() {
       }
     });
     G.critters = critters;
+
+    // A wolf roams the moonlit blog room. It stops and looks at you when you come close.
+    G.wolf = null;
+    if (room === 'blog') {
+      const wolf = makeVillager(Math.round(width * 0.6), { minX: 50, maxX: width - 20, speed: 20 });
+      G.wolf = wolf;
+      k.add([k.z(7), {
+        update() { stepVillager(wolf, k.dt(), player.pos.x); },
+        draw() {
+          const frame = wolf.walking ? Math.floor(k.time() * 8) % 2 : 0;
+          k.drawSprite({ sprite: 'wolf', frame, pos: k.vec2(Math.round(wolf.x), GROUND_Y), anchor: 'bot', flipX: wolf.dir < 0 });
+        },
+      }]);
+    }
     k.add([k.z(8), {
       update() {
         for (const c of critters) {
@@ -544,7 +558,7 @@ async function boot() {
           const flinching = c.flinchFor > 0;
           const frame = flinching && Math.floor(k.time() * 24) % 2 === 0 ? 2 : Math.floor(k.time() * 6 + c.x * 0.1) % 2;
           const hop = flinching ? -Math.sin((c.flinchFor / CRITTER.flinch) * Math.PI) * 3 : 0;
-          k.drawSprite({ sprite: island ? 'crab' : 'bug', frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
+          k.drawSprite({ sprite: critterSprite(room), frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
         }
       },
     }]);

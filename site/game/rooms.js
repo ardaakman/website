@@ -36,7 +36,8 @@ export function groundSegments(room, width) {
   if (room === 'hub') return [[70, 152], [198, POND.jettyStart - 6]];
   if (room === 'socials') return [[SOCIALS_EDGE + 6, width - 8]];
   if (room === 'blog') return [[46, width - 8]];
-  if (room === 'island') return [[ISLAND.shoreX + 30, width - 10]];
+  // On the island the crabs keep off the hole and its shovel (x 228-270).
+  if (room === 'island') return [[ISLAND.shoreX + 30, 222], [276, width - 10]];
   if (room === 'burrow') return []; // no bugs underground
   return [[44, width - 8]];
 }

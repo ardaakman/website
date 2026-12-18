@@ -84,13 +84,15 @@ export function createAudio({ muted = false } = {}) {
   function swell() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    const peak = 0.05 + 0.5 * waves;
+    const peak = 0.05 + 0.7 * waves;
     const len = 5 + Math.random() * 2;
     waveGain.gain.cancelScheduledValues(t);
     waveGain.gain.setValueAtTime(waveGain.gain.value, t);
     waveGain.gain.linearRampToValueAtTime(peak * 0.25 + 0.0001, t + 0.1);
     waveGain.gain.linearRampToValueAtTime(peak, t + len * 0.35);
     waveGain.gain.linearRampToValueAtTime(peak * 0.25 + 0.0001, t + len);
+    // On the beach each wave breaks: a crash of surf at its top.
+    if (waves > 0.5) setTimeout(() => play('surf'), len * 350);
     setTimeout(swell, len * 1000);
   }
 
@@ -225,19 +227,26 @@ export function createAudio({ muted = false } = {}) {
       tone({ f0: 1400, f1: 1900, dur: 0.08, vol: 0.05, type: 'sine' });
       tone({ f0: 1700, f1: 2200, dur: 0.06, at: 0.11, vol: 0.04, type: 'sine' });
     },
+    // A wave breaking on the sand: a bright crash, then the long wash of foam.
+    surf: () => {
+      hiss({ dur: 0.9, freq: 2400, type: 'bandpass', vol: 0.3 * waves, sweep: 900 });
+      hiss({ dur: 2.4, freq: 1400, type: 'lowpass', vol: 0.35 * waves, sweep: 300, at: 0.15 });
+    },
     sniff: () => {
       for (let i = 0; i < 3; i++) hiss({ dur: 0.05, freq: 2600, type: 'bandpass', vol: 0.25, at: i * 0.09 });
       tone({ f0: 900, f1: 1300, dur: 0.06, at: 0.3, vol: 0.04, type: 'sine' });
     },
   };
 
+  function play(name) {
+    played.push(name);
+    if (played.length > 40) played.shift();
+    SOUNDS[name]?.();
+  }
+
   return {
     start,
-    play(name) {
-      played.push(name);
-      if (played.length > 40) played.shift();
-      SOUNDS[name]?.();
-    },
+    play,
     names: Object.keys(SOUNDS),
     played,
     // Called every frame: how loud the waves and the birds should be here.

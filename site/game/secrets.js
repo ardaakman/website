@@ -8,6 +8,14 @@ const WATER = { deep: '#1f5d73', mid: '#2f7f92', light: '#7fd0d6', foam: '#e6fbf
 const WOOD = { mid: '#a8703f', dark: '#6e4527', light: '#d39a5c' };
 export const WATER_LINE = GROUND_Y + 7; // the water surface, a little below the jetty and the shore
 
+// The island's sea, from the horizon down: one set of bands, so the far sea and the water by
+// the shore are the same sea, a little deeper blue the nearer it comes.
+const SEA_TOP = GROUND_Y - 26;
+const SEA = ['#3c6f8c', '#386a88', '#336483', '#2e5d7d', '#2a5777', '#255070', '#204868'];
+export function seaColor(y) {
+  return SEA[Math.max(0, Math.min(SEA.length - 1, Math.floor((y - SEA_TOP) / 8)))];
+}
+
 // Leafy bushes over a box. `rustle` (0..1) shakes them; `front` draws only the lower leaves, which
 // cover the walker, so stepping in looks like going into the bushes.
 export function drawBush(k, t, { rustle = 0, front = false, seed = 'bush' }) {
@@ -53,12 +61,21 @@ export function addWater(k, { x0, x1, seed, sunset = false }) {
   k.add([k.z(-2), {
     draw() {
       const t = k.time();
-      k.drawRect({ pos: k.vec2(x0, WATER_LINE), width: x1 - x0, height: H - WATER_LINE, color: col(WATER.deep) });
-      k.drawRect({ pos: k.vec2(x0, WATER_LINE), width: x1 - x0, height: 6, color: col(WATER.mid) });
-      if (sunset) k.drawRect({ pos: k.vec2(x0, WATER_LINE + 1), width: x1 - x0, height: 2, color: col('#ffb36b'), opacity: 0.35 });
-      for (let x = x0; x < x1; x += 2) {
-        const dy = Math.round(Math.sin(t * 2 + x * 0.25));
-        k.drawRect({ pos: k.vec2(x, WATER_LINE + dy), width: 2, height: 1, color: col(WATER.light) });
+      if (sunset) {
+        // The same sea as the far sea behind, with the same sunset ripples.
+        for (let y = WATER_LINE; y < H; y += 1) k.drawRect({ pos: k.vec2(x0, y), width: x1 - x0, height: 1, color: col(seaColor(y)) });
+        for (let y = WATER_LINE + 2; y < H; y += 7) {
+          for (let x = x0 + (y % 6); x < x1; x += 6) {
+            k.drawRect({ pos: k.vec2(x, y + Math.round(Math.sin(t + x * 0.2 + y))), width: 2, height: 1, color: col('#f7ae6b'), opacity: 0.3 });
+          }
+        }
+      } else {
+        k.drawRect({ pos: k.vec2(x0, WATER_LINE), width: x1 - x0, height: H - WATER_LINE, color: col(WATER.deep) });
+        k.drawRect({ pos: k.vec2(x0, WATER_LINE), width: x1 - x0, height: 6, color: col(WATER.mid) });
+        for (let x = x0; x < x1; x += 2) {
+          const dy = Math.round(Math.sin(t * 2 + x * 0.25));
+          k.drawRect({ pos: k.vec2(x, WATER_LINE + dy), width: 2, height: 1, color: col(WATER.light) });
+        }
       }
       for (const g of glints) {
         const on = Math.sin(t * 2.4 + g.p);
@@ -171,9 +188,14 @@ export function addShore(k, { width, seed, shoreX }) {
         k.drawEllipse({ pos: k.vec2(Math.round(x) + 4, c.y - 2), radiusX: c.w / 3, radiusY: 2, color: col('#ffd6c2'), opacity: 0.7 });
       }
       // The far sea behind the island.
-      k.drawRect({ pos: k.vec2(-10, GROUND_Y - 26), width: width + 20, height: 30, color: col('#3c6f8c') });
+      for (let y = SEA_TOP; y < H; y += 1) k.drawRect({ pos: k.vec2(-10, y), width: width + 20, height: 1, color: col(seaColor(y)) });
       for (let x = -10; x < width + 10; x += 3) {
-        k.drawRect({ pos: k.vec2(x, GROUND_Y - 26 + Math.round(Math.sin(t + x * 0.2))), width: 2, height: 1, color: col('#f7ae6b'), opacity: 0.5 });
+        k.drawRect({ pos: k.vec2(x, SEA_TOP + Math.round(Math.sin(t + x * 0.2))), width: 2, height: 1, color: col('#f7ae6b'), opacity: 0.5 });
+      }
+      for (let y = SEA_TOP + 9; y < WATER_LINE; y += 7) {
+        for (let x = -10 + (y % 6); x < width + 10; x += 6) {
+          k.drawRect({ pos: k.vec2(x, y + Math.round(Math.sin(t + x * 0.2 + y))), width: 2, height: 1, color: col('#f7ae6b'), opacity: 0.3 });
+        }
       }
       for (let i = 0; i < 6; i++) {
         k.drawRect({ pos: k.vec2(56 + Math.round(Math.sin(t * 1.5 + i) * 3), GROUND_Y - 22 + i * 5), width: 28 - i * 3, height: 1, color: col('#ffd98a'), opacity: 0.6 });
@@ -220,7 +242,7 @@ export function addShore(k, { width, seed, shoreX }) {
 export function drawHole(k, t) {
   const col = (h) => k.Color.fromHex(h);
   const cx = t.x + t.w / 2;
-  const y = GROUND_Y;
+  const y = GROUND_Y + 3; // dug into the front of the sand, nearer to you than the crabs' path
   k.drawEllipse({ pos: k.vec2(cx, y + 1), radiusX: t.w / 2 + 2, radiusY: 4, color: col('#c9a86e') });
   k.drawEllipse({ pos: k.vec2(cx, y + 1), radiusX: t.w / 2, radiusY: 3, color: col('#2a1a12') });
   k.drawEllipse({ pos: k.vec2(cx, y + 2), radiusX: t.w / 2 - 3, radiusY: 2, color: col('#120a06') });
@@ -251,7 +273,7 @@ export function addBurrow(k, { width, shaftX, playerX, onStartle }) {
   const drips = Array.from({ length: 12 }, () => ({ x: 46 + rnd() * (width - 50), len: 4 + Math.round(rnd() * 12), w: 3 + Math.round(rnd() * 3) }));
   const mounds = [[-6, 10], [60, 5], [width - 26, 9], [width - 4, 13]].map(([x, h]) => ({ x, h }));
   const cracks = [{ x: 70, y: 84 }, { x: 146, y: 58 }, { x: 252, y: 42 }, { x: 306, y: 92 }].map((c, i) => ({ ...c, p: i * 1.3 }));
-  const torches = [110, 174, 238, 302]; // between the niches
+  const torches = [110, 174, 238]; // between the niches
   const bats = [110, 182, 300].map((x) => makeBat(x, ROOF + 4));
   const mist = Array.from({ length: 7 }, () => ({ x: rnd() * width, w: 30 + rnd() * 40, s: 3 + rnd() * 4 }));
   const drops = drips.slice(0, 4).map((d, i) => ({ d, t: i * 1.7 }));

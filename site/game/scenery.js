@@ -37,7 +37,22 @@ const C = {
   fog: '#c9f7dc',
   firefly: '#eaff8a',
   petals: ['#ff8fb8', '#ffd1e3', '#9fd36a', '#ffe066'],
+  deepLeaf: ['#143a30', '#1b4a38', '#235c40'],
 };
+
+// The blog room, down the lift, is the garden by moonlight: the same shapes in night blues.
+const MOONLIT = {
+  sky: ['#0b1626', '#0e1c30', '#11223a', '#152844', '#192f4e'],
+  far: '#183652', farHi: '#1f4262', mid: '#1c4a64', midHi: '#285e7c', beam: '#cfe6ff',
+  canopy: '#08121f', canopyLeaf: '#245a74', canopyHi: '#5fa8c8', vine: '#357896', vineLeaf: '#7fc8e0',
+  soil: '#141b2a', soil2: '#101624', grass: '#6fc8c4', grass2: '#348a8c', pebble: '#25334a',
+  flowers: ['#c8b4ff', '#9fdcff', '#f6f1dc', '#ff8fb8'], mushCap: '#7fe0ff',
+  deepLeaf: ['#10263a', '#163248', '#1c3e56'],
+};
+// The colours of a room's garden.
+export function caveTheme(room) {
+  return room === 'blog' ? { ...C, ...MOONLIT } : C;
+}
 
 // Gate / doorway pixel map (30 x 38): mossy stone arch with a dark opening.
 // The first open row of the arch's opening in column x (5..24): lower at the sides, where the
@@ -112,6 +127,7 @@ export function doorMap() {
 // Back walls, canopy and floor. `gaps` are x ranges where the floor opens (the lift shaft).
 // `open` ranges have no floor either, but are left for something else to fill (the pond's water).
 export function addCave(k, { width, seed, gaps = [], open = [], treetop = false }) {
+  const C = caveTheme(seed); // seed is the room
   const rnd = seeded(seed);
   const col = (h) => k.Color.fromHex(h);
   const inGap = (x) => [...gaps, ...open].some(([a, b]) => x >= a && x < b);
@@ -130,7 +146,7 @@ export function addCave(k, { width, seed, gaps = [], open = [], treetop = false 
   // Darker leaf clusters filling the canopy above the front edge.
   const deep = Array.from({ length: Math.ceil(width / 6) }, () => ({
     x: rnd() * (width + 20) - 10, y: rnd() * (CEILING_Y - 12), r: 3 + rnd() * 6,
-    c: rnd() < 0.5 ? '#143a30' : rnd() < 0.6 ? '#1b4a38' : '#235c40',
+    c: rnd() < 0.5 ? C.deepLeaf[0] : rnd() < 0.6 ? C.deepLeaf[1] : C.deepLeaf[2],
   }));
   const vines = Array.from({ length: Math.ceil(width / 26) }, () => ({
     x: rnd() * width, len: 8 + rnd() * 34, phase: rnd() * 6, bud: rnd() < 0.5 ? C.flowers[Math.floor(rnd() * 3)] : null,

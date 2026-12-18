@@ -204,3 +204,8 @@ test('the burrow is left up through the same hole, and holds one find per curren
   }
   assert.deepEqual(groundSegments('burrow', l.width), [], 'no bugs underground');
 });
+
+test('crabs keep off the hole and its shovel', () => {
+  const hole = roomLayout('island', []).things.find((x) => x.kind === 'hole');
+  for (const [a, b] of groundSegments('island', 320)) assert.ok(b <= hole.x - 4 || a >= hole.x + hole.w + 26, `${a}-${b}`);
+});

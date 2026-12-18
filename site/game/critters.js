@@ -3,6 +3,14 @@
 // They never hurt the player.
 export const CRITTER = { hp: 3, speed: 9, knock: 90, friction: 6, flinch: 0.3, respawn: 5 };
 
+// Each room has its own kind of bug: blue beetles in the garden, ladybirds in the about room,
+// gold beetles by the projects, violet ones in the moonlit blog, green ones up in the tree,
+// and crabs on the island.
+const CRITTER_SPRITES = { hub: 'bug', about: 'bug-red', projects: 'bug-gold', blog: 'bug-violet', socials: 'bug-green', island: 'crab' };
+export function critterSprite(room) {
+  return CRITTER_SPRITES[room] ?? 'bug';
+}
+
 export function makeCritter({ id, x, minX, maxX }) {
   return { id, x, minX, maxX, dir: 1, vx: 0, hp: CRITTER.hp, dead: false, deadFor: 0, flinchFor: 0 };
 }
