@@ -2,7 +2,7 @@
 export const content = {
   bio: [
     'I build backend systems, infrastructure, and developer tooling.',
-    'Currently at <a href="https://thundercompute.com" target="_blank" rel="noopener">Thunder Compute</a>. Previously a founding engineer at <strong>Delve (YC&nbsp;W24)</strong> and a backend engineer at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a>. Studied CS at Berkeley.',
+    'Currently working on harness engineering at a new company. Previously at <a href="https://thundercompute.com" target="_blank" rel="noopener">Thunder Compute</a>, before that a founding engineer at <strong>Delve (YC&nbsp;W24)</strong> and a backend engineer at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a>. Studied CS at Berkeley.',
     "I like history a lot — <em>The Crusades Through Arab Eyes</em> is one of my favorite books. I ponder a bunch, and lately I've been looking more into robots.",
     'Reach out if you want to chat, or if you have good learning sources in robotics. Feel free to <a href="https://x.com/arda_akmann" target="_blank" rel="noopener">DM me on Twitter</a>.',
   ],
