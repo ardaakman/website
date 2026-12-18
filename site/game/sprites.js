@@ -289,6 +289,9 @@ const finds = {
   // A small round robot with an antenna and one bright eye.
   robot: ['.....k......', '.....y......', '...kkkkkk...', '..kttttttk..', '..ktkYYktk..', '..kttttttk..',
     '...kkkkkk...', '.kkTTTTTTkk.', 'kTkTiTTiTkTk', '..kTTTTTTk..', '..kTk..kTk..', '..kk....kk..'],
+  // A pink brain, with its folds.
+  brain: ['............', '...kkkkkk...', '..kaPaaPak..', '.kaPaAaaPak.', '.kPaaAPaAak.', 'kaaAaPaaAaak',
+    'kaPaaAaPaaAk', 'kaaPaaAaaPak', '.kAaaPaaAak.', '..kkaaAakk..', '.....kAk....', '.....kk.....'],
   // A ballot box with a paper going in.
   ballot: ['....kkkk....', '....kqqk....', '....kqOk....', '.kkkkqqkkkk.', '.kCCkkkkCCk.', '.kCCCCCCCCk.',
     '.kCGGGGGGCk.', '.kCGRGRGGCk.', '.kCGGGGGGCk.', '.kCCCCCCCCk.', '.kDDDDDDDDk.', '.kkkkkkkkkk.'],

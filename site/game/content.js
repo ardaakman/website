@@ -3,7 +3,7 @@ export const content = {
   bio: [
     'I build backend systems, infrastructure, and developer tooling.',
     'Currently working on harness engineering at a new company. Previously at <a href="https://thundercompute.com" target="_blank" rel="noopener">Thunder Compute</a>, before that a founding engineer at <strong>Delve (YC&nbsp;W24)</strong> and a backend engineer at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a>. Studied CS at Berkeley.',
-    "I like history a lot — <em>The Crusades Through Arab Eyes</em> is one of my favorite books. I ponder a bunch, and lately I've been looking more into robots.",
+    "I like history a lot — <em>The Crusades Through Arab Eyes</em> is one of my favorite books. Lately I've been looking more into robots.",
     'Reach out if you want to chat, or if you have good learning sources in robotics. Feel free to <a href="https://x.com/arda_akmann" target="_blank" rel="noopener">DM me on Twitter</a>.',
   ],
   projects: [
@@ -20,7 +20,7 @@ export const content = {
     { id: 'twitter', label: 'twitter', url: 'https://x.com/arda_akmann' },
   ],
   // Current interests, in the burrow under the island. Each is a find dug out of the floor; `icon`
-  // picks its picture (book, robot, ballot).
+  // picks its picture (book, robot, brain, ballot).
   interests: [
     {
       id: 'history', name: 'history', icon: 'book',
@@ -30,6 +30,10 @@ export const content = {
       id: 'robots', name: 'robots', icon: 'robot',
       text: "Lately I've been looking more into robots. If you have good learning sources in robotics, send them my way.",
       label: 'DM me on Twitter', url: 'https://x.com/arda_akmann',
+    },
+    {
+      id: 'mind', name: 'brain & consciousness', icon: 'brain',
+      text: "How the brain works, and what consciousness is. I read <em>Dopamine Nation</em> recently, and I'm reading Carl Jung's <em>Dreams</em> now.",
     },
     {
       id: 'politics', name: 'politics', icon: 'ballot',

@@ -71,7 +71,7 @@ export function roomLayout(room, items) {
   }
   if (room === 'burrow') {
     // One find per current interest, each on the shelf of a niche carved in the wall.
-    const finds = items.map((item, i) => ({ id: `find-${item.id}`, kind: 'interest', x: 84 + i * 72, y: GROUND_Y - NICHE_SHELF - 12, w: 16, h: 12, item }));
+    const finds = items.map((item, i) => ({ id: `find-${item.id}`, kind: 'interest', x: 70 + i * 64, y: GROUND_Y - NICHE_SHELF - 12, w: 16, h: 12, item }));
     return { width: 320, things: [exit, ...finds] };
   }
   if (room === 'socials') {

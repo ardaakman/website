@@ -251,7 +251,7 @@ export function addBurrow(k, { width, shaftX, playerX, onStartle }) {
   const drips = Array.from({ length: 12 }, () => ({ x: 46 + rnd() * (width - 50), len: 4 + Math.round(rnd() * 12), w: 3 + Math.round(rnd() * 3) }));
   const mounds = [[-6, 10], [60, 5], [width - 26, 9], [width - 4, 13]].map(([x, h]) => ({ x, h }));
   const cracks = [{ x: 70, y: 84 }, { x: 146, y: 58 }, { x: 252, y: 42 }, { x: 306, y: 92 }].map((c, i) => ({ ...c, p: i * 1.3 }));
-  const torches = [60, 128, 200, 272];
+  const torches = [110, 174, 238, 302]; // between the niches
   const bats = [110, 182, 300].map((x) => makeBat(x, ROOF + 4));
   const mist = Array.from({ length: 7 }, () => ({ x: rnd() * width, w: 30 + rnd() * 40, s: 3 + rnd() * 4 }));
   const drops = drips.slice(0, 4).map((d, i) => ({ d, t: i * 1.7 }));
@@ -323,7 +323,7 @@ export function addBurrow(k, { width, shaftX, playerX, onStartle }) {
         }
       }
       // The spider lets itself down and climbs back up its thread.
-      const sy = ROOF + 26 + Math.round(Math.sin(t * 0.7) * 16);
+      const sy = ROOF + 22 + Math.round(Math.sin(t * 0.7) * 14);
       k.drawRect({ pos: k.vec2(222, ROOF), width: 1, height: sy - ROOF, color: col('#c8c0d8'), opacity: 0.4 });
       k.drawRect({ pos: k.vec2(220, sy), width: 5, height: 3, color: col('#4a3a54') });
       for (const [lx, ly] of [[218, sy], [226, sy], [218, sy + 2], [226, sy + 2]]) k.drawRect({ pos: k.vec2(lx, ly + (Math.floor(t * 4) % 2)), width: 1, height: 1, color: col('#4a3a54') });
