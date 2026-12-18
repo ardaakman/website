@@ -1,9 +1,12 @@
-// People who stroll about the about and blog rooms. Each walks back and forth near its own spot,
-// stops now and then, and stops and turns to you when you come near, so you can talk.
-export const VILLAGER = { speed: 14, range: 14, notice: 60 };
+// People (and, in the socials room, animals) who wander about their room. Each picks a spot
+// somewhere in the room, walks there, looks around for a while, and picks another. When you come
+// near, they stop and turn to you, so you can talk.
+export const VILLAGER = { speed: 16, notice: 36 };
+// Animals keep their own pace: the snail barely moves, the frog is quick.
+export const CREATURE_SPEED = { owl: 10, frog: 15, snail: 5, hedgehog: 12 };
 
-export function makeVillager(homeX) {
-  return { home: homeX, x: homeX, dir: Math.random() < 0.5 ? -1 : 1, pause: Math.random() * 2, walking: false, hop: 0 };
+export function makeVillager(homeX, { minX, maxX, speed = VILLAGER.speed }, rnd = Math.random) {
+  return { x: homeX, minX, maxX, speed, target: homeX, dir: rnd() < 0.5 ? -1 : 1, pause: rnd() * 2, walking: false, hop: 0 };
 }
 
 export function stepVillager(v, dt, playerX, rnd = Math.random) {
@@ -15,16 +18,18 @@ export function stepVillager(v, dt, playerX, rnd = Math.random) {
   if (v.pause > 0) {
     v.pause -= dt;
     v.walking = false;
+    if (v.pause <= 0) v.target = v.minX + rnd() * (v.maxX - v.minX);
+    return v;
+  }
+  const d = v.target - v.x;
+  if (Math.abs(d) < 1) {
+    v.walking = false;
+    v.pause = 1.5 + rnd() * 3;
     return v;
   }
   v.walking = true;
-  v.x += v.dir * VILLAGER.speed * dt;
-  if (Math.abs(v.x - v.home) >= VILLAGER.range) {
-    v.x = v.home + Math.sign(v.x - v.home) * VILLAGER.range;
-    v.dir = -v.dir;
-    v.pause = 1 + rnd() * 2;
-  } else if (rnd() < dt * 0.25) {
-    v.pause = 0.8 + rnd() * 1.5; // a short look around
-  }
+  v.dir = Math.sign(d);
+  v.x += v.dir * Math.min(Math.abs(d), v.speed * dt);
+  v.x = Math.min(v.maxX, Math.max(v.minX, v.x));
   return v;
 }

@@ -40,6 +40,19 @@ test('arrow keys move the character', async ({ page }) => {
   expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
 });
 
+// People and animals wander, so walk up to one by following it until you stand at its middle.
+async function walkToThing(page, id) {
+  const where = () => page.evaluate((i) => {
+    const t = window.__game.things.find((x) => x.id === i);
+    return [window.__game.player.x, t.x + t.w / 2];
+  }, id);
+  for (let n = 0; n < 8; n++) {
+    const [px, cx] = await where();
+    if (Math.abs(px - cx) < 5) return;
+    await walkTo(page, cx);
+  }
+}
+
 async function openRoom(page, room) {
   await page.goto(`/#/${room}`);
   await page.waitForFunction((r) => window.__game?.ready === true && window.__game.room === r, room);
@@ -190,7 +203,7 @@ test('with many posts the blog room scrolls, and up at a post sign opens the pos
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog' && window.__game.moving === false);
   const last = await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'stele').at(-1));
   expect(last.x).toBeGreaterThan(320);
-  await walkTo(page, last.x + 10);
+  await walkToThing(page, last.id);
   await page.keyboard.press('ArrowUp');
   await page.waitForURL('**/blog/p11.html');
 });
@@ -198,8 +211,7 @@ test('with many posts the blog room scrolls, and up at a post sign opens the pos
 test('the about room: the first sign holds the bio; esc closes it and stays in the room', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
-  const stoneX = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').x + 8);
-  await walkTo(page, stoneX);
+  await walkToThing(page, await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').id));
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   await expect(page.locator('#panel')).toContainText('I build backend systems');
@@ -233,7 +245,7 @@ test('the hub has no link signs; in the socials room ↑ at a signpost opens its
   await page.waitForFunction(() => window.__game.moving === false);
   const sign = await page.evaluate(() => window.__game.things.find((t) => t.link === 'github'));
   expect(sign.kind).toBe('linksign');
-  await walkTo(page, sign.x + sign.w / 2);
+  await walkToThing(page, sign.id);
   await expect(page.locator('#hint')).toContainText('↑ github');
   const popups = [];
   context.on('page', (p) => popups.push(p));
@@ -694,8 +706,7 @@ test('the door creaks going in, and again coming out in the room', async ({ page
 test('a villager answers when you talk and the page turns; the bench creaks as you sit', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
-  const stoneX = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').x + 8);
-  await walkTo(page, stoneX);
+  await walkToThing(page, await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').id));
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['talk', 'page']));
@@ -766,15 +777,18 @@ async function readFirstPost(page) {
   await openRoom(page, 'blog');
   await page.waitForFunction(() => window.__game.moving === false);
   const stele = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stele'));
-  await walkTo(page, stele.x + stele.w / 2);
+  await walkToThing(page, stele.id);
   await page.keyboard.press('ArrowUp');
   await page.waitForURL(/\/blog\/.+\.html$/);
   return stele;
 }
 const besideIt = async (page, stele) => {
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog' && window.__game.moving === false);
-  const x = await page.evaluate(() => window.__game.player.x);
-  expect(Math.abs(x - (stele.x + stele.w / 2))).toBeLessThan(24);
+  const [x, cx] = await page.evaluate((id) => {
+    const t = window.__game.things.find((o) => o.id === id);
+    return [window.__game.player.x, t.x + t.w / 2];
+  }, stele.id);
+  expect(Math.abs(x - cx)).toBeLessThan(24);
 };
 
 test('esc on a post rides back to the blog room, beside the creature that holds the post', async ({ page }) => {
@@ -789,11 +803,20 @@ test('the browser back button from a post also comes back beside its creature', 
   await besideIt(page, stele);
 });
 
-test('people stroll about the about room, and stop to face you when you come near', async ({ page }) => {
+test('people roam the about room, far from where they started', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
   const people = () => page.evaluate(() => window.__game.things.filter((t) => t.person).map((t) => t.x));
   const x0 = await people();
   expect(x0.length).toBeGreaterThan(0);
-  await expect.poll(async () => (await people()).some((x, i) => Math.abs(x - x0[i]) > 2), { timeout: 8000 }).toBe(true);
+  await expect.poll(async () => (await people()).some((x, i) => Math.abs(x - x0[i]) > 30), { timeout: 15000 }).toBe(true);
+});
+
+test('the animals in the socials room wander too', async ({ page }) => {
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const animals = () => page.evaluate(() => window.__game.things.filter((t) => t.creature).map((t) => t.x));
+  const x0 = await animals();
+  expect(x0.length).toBe(3);
+  await expect.poll(async () => (await animals()).some((x, i) => Math.abs(x - x0[i]) > 10), { timeout: 15000 }).toBe(true);
 });

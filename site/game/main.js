@@ -81,7 +81,7 @@ async function boot() {
   const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
   const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
-  const { makeVillager, stepVillager } = villagers;
+  const { makeVillager, stepVillager, CREATURE_SPEED } = villagers;
   const { parseRoute, hashFor, roomLayout, groundSegments, returnSpot, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
   const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawBubble, WATER_LINE } = secrets;
@@ -286,11 +286,23 @@ async function boot() {
     const objs = {};
     for (const t of things) {
       const cx = t.x + t.w / 2;
+      if (t.person || t.creature) {
+        // Wanderers: people in the about and blog rooms, animals in the socials room. They walk
+        // about the whole room, and stop and turn to you when you come near. Their thing moves with
+        // them, so the hint and ↑ follow them.
+        const home = t.x + t.w / 2;
+        let [lo, hi] = groundSegments(room, width).find(([a, b]) => home >= a && home <= b) ?? [home, home];
+        // Keep clear of the room's fixed things (the way out, the bench), so ↑ there still works.
+        for (const f of things) {
+          if (f.person || f.creature) continue;
+          if (f.x + f.w <= home) lo = Math.max(lo, f.x + f.w + 2);
+          else if (f.x >= home) hi = Math.min(hi, f.x - 2);
+        }
+        objs[t.id] = makeVillager(home, { minX: lo + 10, maxX: hi - 10, ...(t.creature ? { speed: CREATURE_SPEED[t.creature] } : {}) });
+      }
       if (t.person) {
-        // Someone strolling about. They stop and turn to you when you come near, and hop a little
-        // when you talk. Their thing moves with them, so the hint and ↑ follow them.
-        const v = makeVillager(t.x + t.w / 2);
-        objs[t.id] = v;
+        // They hop a little when you talk.
+        const v = objs[t.id];
         const who = k.add([k.sprite(`person-${t.person}`, { anim: 'idle' }), k.pos(v.x, GROUND_Y), k.anchor('bot'), k.z(-6)]);
         who.onUpdate(() => {
           if (!state.transitioning && !state.panelOpen) stepVillager(v, k.dt(), player.pos.x);
@@ -301,19 +313,24 @@ async function boot() {
           if (who.getCurAnim()?.name !== anim) who.play(anim);
         });
       } else if (t.creature) {
-        // A small creature to talk to. It turns to face you, blinks now and then, and hops when
-        // you talk to it. In the socials room it holds up its link's mark in a speech bubble.
-        const o = { hop: 0 };
-        objs[t.id] = o;
+        // A small animal. It blinks now and then, bobs as it walks (the frog in little hops), and
+        // hops when you talk to it. It holds up its link's mark in a speech bubble.
+        const o = objs[t.id];
         const sprite = `creature-${t.creature}`;
         const seed = t.x * 0.37;
+        const stride = t.creature === 'frog' ? 4 : 1;
         k.add([k.z(-6), {
+          update() {
+            if (!state.transitioning && !state.panelOpen) stepVillager(o, k.dt(), player.pos.x);
+            t.x = o.x - t.w / 2;
+          },
           draw() {
+            const x = Math.round(o.x);
             const blink = (k.time() + seed) % 3.4 < 0.16 ? 1 : 0;
-            const bob = Math.round(Math.sin(k.time() * 2.4 + seed));
-            const y = GROUND_Y - Math.round(Math.sin(o.hop * Math.PI) * 6) + (o.hop ? 0 : Math.min(0, bob));
-            k.drawSprite({ sprite, frame: blink, pos: k.vec2(cx, y), anchor: 'bot', flipX: player.pos.x < cx });
-            if (t.link) drawBubble(k, t.link, k.vec2(cx, y - k.getSprite(sprite).data.height - 3 + bob));
+            const bob = o.walking ? -Math.round(Math.abs(Math.sin(k.time() * 8 + seed)) * stride) : Math.min(0, Math.round(Math.sin(k.time() * 2.4 + seed)));
+            const y = GROUND_Y - Math.round(Math.sin(o.hop * Math.PI) * 6) + (o.hop ? 0 : bob);
+            k.drawSprite({ sprite, frame: blink, pos: k.vec2(x, y), anchor: 'bot', flipX: o.dir < 0 });
+            if (t.link) drawBubble(k, t.link, k.vec2(x, y - k.getSprite(sprite).data.height - 3));
           },
         }]);
       } else if (t.kind === 'bush') {
@@ -781,7 +798,7 @@ async function boot() {
           continue;
         }
         if (t.kind === 'bush') continue;
-        const pad = t.person ? 8 : 4; // people move a little, so they are a little easier to reach
+        const pad = t.person || t.creature ? 8 : 4; // wanderers move, so they are a little easier to reach
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
         if (d < bestD) { bestD = d; best = t; }
