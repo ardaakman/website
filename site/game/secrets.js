@@ -7,6 +7,43 @@ const WATER = { deep: '#1f5d73', mid: '#2f7f92', light: '#7fd0d6', foam: '#e6fbf
 const WOOD = { mid: '#a8703f', dark: '#6e4527', light: '#d39a5c' };
 export const WATER_LINE = GROUND_Y + 7; // the water surface, a little below the jetty and the shore
 
+// Leafy bushes over a box. `rustle` (0..1) shakes them; `front` draws only the lower leaves, which
+// cover the walker, so stepping in looks like going into the bushes.
+export function drawBush(k, t, { rustle = 0, front = false, seed = 'bush' }) {
+  const col = (h) => k.Color.fromHex(h);
+  const rnd = seeded(seed + t.x);
+  const time = k.time();
+  if (!front) {
+    // Warm light through a gap in the leaves: something lies beyond.
+    const o = 0.1 + 0.06 * Math.sin(time * 1.8);
+    k.drawEllipse({ pos: k.vec2(t.x + t.w * 0.6, t.y + t.h * 0.55), radiusX: 8, radiusY: 10, color: col('#fff3b0'), opacity: o });
+  }
+  const n = front ? Math.round(t.w / 4) : Math.round(t.w / 2.2);
+  for (let i = 0; i < n; i++) {
+    const x = t.x + rnd() * t.w;
+    const y = t.y + (front ? t.h * 0.35 : 0) + rnd() * t.h * (front ? 0.65 : 0.9);
+    const r = 4 + rnd() * 5;
+    const sx = Math.sin(time * 30 + i) * rustle * 1.5;
+    const shade = rnd();
+    k.drawCircle({ pos: k.vec2(Math.round(x + sx), Math.round(y)), radius: r, color: col(shade < 0.4 ? '#2f7d55' : shade < 0.8 ? '#3f9a4c' : '#5fb760') });
+    if (rnd() < 0.3) k.drawRect({ pos: k.vec2(Math.round(x + sx) - 1, Math.round(y - r * 0.6)), width: 2, height: 1, color: col('#7fd16a') });
+    if (!front && rnd() < 0.2) k.drawRect({ pos: k.vec2(Math.round(x + sx), Math.round(y)), width: 2, height: 2, color: col(rnd() < 0.5 ? '#ff8fb8' : '#ffe066') });
+  }
+}
+
+// A signpost for one link: a post and a board with the link's mark. `nod` (0..1) tips the board
+// when it is used.
+export function drawLinkSign(k, t, nod = 0) {
+  const col = (h) => k.Color.fromHex(h);
+  const cx = t.x + t.w / 2;
+  const tip = Math.round(Math.sin(nod * Math.PI) * -3);
+  k.drawRect({ pos: k.vec2(cx - 1, GROUND_Y - 16), width: 3, height: 16, color: col(WOOD.dark) });
+  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 25 + tip), width: 16, height: 12, color: col(WOOD.mid) });
+  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 25 + tip), width: 16, height: 1, color: col(WOOD.light) });
+  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 14 + tip), width: 16, height: 1, color: col(WOOD.dark) });
+  k.drawSprite({ sprite: `glyph-${t.link}`, pos: k.vec2(cx - 3, GROUND_Y - 23 + tip) });
+}
+
 // Water from x0 to x1: bands, a moving shine and small ripples. Drawn under the boats.
 export function addWater(k, { x0, x1, seed, sunset = false }) {
   const col = (h) => k.Color.fromHex(h);

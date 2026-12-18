@@ -16,3 +16,13 @@ test('player frames are 12 x 16', () => {
     assert.ok(f.every((r) => r.length === 12));
   }
 });
+
+test('the traveller wears glasses and a beard in every frame', () => {
+  for (const [i, f] of SPRITES.player.frames.entries()) {
+    const face = f.join('\n');
+    assert.ok(/kwek/.test(face), `frame ${i}: a lens with an eye behind it`);
+    const eyes = f.findIndex((r) => r.includes('wek'));
+    assert.ok(/HHHH/.test(f[eyes + 2] ?? '') || /HHHH/.test(f[eyes + 1] ?? ''), `frame ${i}: a beard under the glasses`);
+  }
+  assert.ok(PALETTE.w, 'a lens colour');
+});

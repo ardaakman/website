@@ -99,3 +99,9 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 - **The island (`#/island`):** a secret room. Landing on the boat's deck sails you there, and the same boat brings you back to the jetty (same-passage rule). It has a sunset sky, a sea, a sandy shore, palms, crabs (the bug logic with a crab sprite), a hammock (rest) and a chest. Opening the chest throws confetti and shows a note. It also sets `localStorage.found-island`, after which the pond signpost carries the boat's red flag.
 - **Engine timing:** the arrival's `done()` writes the player's position before clearing `moving`, so readers never see the spawn point.
 - **Deferred:** optional sounds (muted by default), lily pads that dip, and a jump-skippable boat ride.
+
+## Round 7 (2026-12-17): link signposts, the bush, glasses and a beard
+
+- **Socials:** each link is a wooden signpost on the walkway with the link's mark on its board (x 84, 128, 172). ↑ opens the link in a new tab, once per 0.8 s. The hanging crystals and the jump-and-strike to open them are gone.
+- **The bush:** the leafy bushes are back at the right edge of the garden (x 294–338), after the "→ the pond" signpost (now x 268). You walk through them: the front leaves cover you, they rustle, leaves puff as you step in, and the view pans to the pond while you are inside.
+- **Traveller:** glasses (dark rims, pale lenses) and a beard on the jaw, in every frame.

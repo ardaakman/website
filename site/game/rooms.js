@@ -44,7 +44,7 @@ function exitFor(room) {
 }
 
 // width = max(320, 64 + 72 per item). Things stand on the ground, spaced 72 px.
-// The socials room hangs one crystal per link from the canopy, with the bench beside them.
+// The socials room has a signpost per link on the walkway, with the bench beside them.
 export function roomLayout(room, items) {
   const exit = exitFor(room);
   if (room === 'island') {
@@ -55,10 +55,10 @@ export function roomLayout(room, items) {
     ] };
   }
   if (room === 'socials') {
-    const crystals = items.map((l, i) => ({
-      id: `crystal-${l.id}`, kind: 'crystal', link: l.id, x: 96 + i * 26, y: i % 2 ? 82 : 86, w: 10, h: 18,
+    const signs = items.map((l, i) => ({
+      id: `sign-${l.id}`, kind: 'linksign', link: l.id, x: 84 + i * 44, y: GROUND_Y - 24, w: 20, h: 24,
     }));
-    return { width: 320, things: [exit, ...crystals, { id: 'bench', kind: 'bench', x: 236, y: GROUND_Y - 10, w: 30, h: 10 }] };
+    return { width: 320, things: [exit, ...signs, { id: 'bench', kind: 'bench', x: 236, y: GROUND_Y - 10, w: 30, h: 10 }] };
   }
   if (!items.length) {
     return { width: 320, things: [exit, { id: `${room}-empty`, kind: 'engraving', x: 132, y: 112, w: 56, h: 36, item: null }] };

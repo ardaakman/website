@@ -8,6 +8,7 @@ export const PALETTE = {
   S: '#eab890', // skin
   z: '#c98f66', // skin shade
   e: '#14181c', // eyes
+  w: '#bfe6f2', // glasses lens
   R: '#d9493a', // scarf
   r: '#f07a5e', // scarf light
   U: '#2c3e5c', // tunic
@@ -45,7 +46,7 @@ export const PALETTE = {
 };
 
 // ---------- character (12 x 16) ----------
-// A small traveller: dark hair, red scarf, navy tunic, outlined like the rest of the art.
+// A small traveller: dark hair, glasses, a beard, red scarf, navy tunic, outlined like the rest of the art.
 // Faces right; the game flips it for left. The scarf end trails behind and flutters.
 const HEAD = [
   '...kkkkkk...',
@@ -53,9 +54,9 @@ const HEAD = [
   '.kHHHHHHjHk.',
   '.kHHHSSSSHk.',
   '.kHSSSSSSSk.',
-  '.kSSSSeSSek.',
-  '.kzSSSeSSek.',
-  '..kSSSSSSk..',
+  '.kSkkwekwek.', // glasses: a temple arm, then two lenses with the eyes behind
+  '.kHHHSSSHHk.', // beard on the jaw
+  '..kHHHHHHk..',
 ];
 const UECK = '..kRRRRRRk..';
 const SCARF = {
@@ -86,7 +87,7 @@ const strike = [...HEAD, UECK, SCARF.high[0], '.kkUUUUUUmkk', '.kkUUUUUUUSS', '.
 const sit = ['............', '............', ...HEAD, UECK, SCARF.low[0], '.kSUUUUUUSk.', '..kUUUUbbbk.', '.......kbbk.', '.......kkk..'];
 // Hanging from the moth: arms up, feet dangling.
 const hang = [
-  '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kSSSSSSSSk.', UECK,
+  '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kHHHHHHHHk.', UECK,
   '.kRRRRRRRRk.', '.kUUUUUUUUk.', '..kUUUUUUk..', '...kbkkbk...', '...kbkkbk...', '...kk..kk...',
 ];
 
@@ -112,28 +113,6 @@ const slash = [
   arcFrame(-1.6, -0.6, 8, 12),
   arcFrame(-1.3, 0.9, 9, 13),
   arcFrame(0.4, 1.5, 10, 13),
-];
-
-// ---------- crystal (10 x 18) ----------
-const crystal = [
-  '....ii....',
-  '....ii....',
-  '....AA....',
-  '...AaaA...',
-  '...AaPA...',
-  '..AaaPaA..',
-  '..AaaGaA..',
-  '.AaaaPGaA.',
-  '.AaaaGPaA.',
-  '.AaaaPPaA.',
-  '.AaaaaPaA.',
-  '..AaaaPA..',
-  '..AaaaaA..',
-  '...AaaA...',
-  '...AaaA...',
-  '....Aa....',
-  '....AA....',
-  '..........',
 ];
 
 // ---------- signpost (22 x 28), used for the tablet, stones and steles ----------
@@ -264,7 +243,7 @@ const crab = [
 ];
 const crabFrames = [...crab, flash(crab[0])];
 
-// ---------- link glyphs (7 x 7), shown when a crystal shatters ----------
+// ---------- link glyphs (7 x 7), on the socials signposts ----------
 const glyphs = {
   github: ['..GGG..', '.GGGGG.', 'GG.G.GG', 'GGGGGGG', 'GGGGGGG', '.G.G.G.', '..G.G..'],
   linkedin: ['GGGGGGG', 'G.GGGGG', 'GGGGGGG', 'G.G..GG', 'G.G.G.G', 'G.G.G.G', 'GGGGGGG'],
@@ -285,7 +264,6 @@ export const SPRITES = {
     },
   },
   slash: { frames: slash, anims: { swing: { from: 0, to: 2, speed: 20 } } },
-  crystal: { frames: [crystal] },
   moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
   bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   crab: { frames: crabFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },

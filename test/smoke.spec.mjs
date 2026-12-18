@@ -222,25 +222,33 @@ test('walking off the left end of a room does not leave it', async ({ page }) =>
   expect(await page.evaluate(() => window.__game.room)).toBe('projects');
 });
 
-test('the hub has no link crystals; striking one in the socials room opens its link once', async ({ page, context }) => {
+test('the hub has no link signs; in the socials room ↑ at a signpost opens its link once', async ({ page, context }) => {
   await gameReady(page);
-  expect(await page.evaluate(() => window.__game.things.some((t) => t.kind === 'crystal'))).toBe(false);
+  expect(await page.evaluate(() => window.__game.things.some((t) => t.link))).toBe(false);
   await openRoom(page, 'socials');
   await page.waitForFunction(() => window.__game.moving === false);
-  const cx = await page.evaluate(() => { const c = window.__game.things.find((t) => t.link === 'github'); return c.x + 2; });
-  await walkTo(page, cx);
+  const sign = await page.evaluate(() => window.__game.things.find((t) => t.link === 'github'));
+  expect(sign.kind).toBe('linksign');
+  await walkTo(page, sign.x + sign.w / 2);
+  await expect(page.locator('#hint')).toContainText('↑ github');
   const popups = [];
   context.on('page', (p) => popups.push(p));
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(170);
-  await page.keyboard.press('x');
-  await page.waitForTimeout(350); // past the strike cooldown, so only the link gate can stop a second tab
-  await page.keyboard.press('x');
-  await page.keyboard.up('Space');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(350);
+  await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(800);
   expect(popups.length).toBe(1);
   await popups[0].waitForLoadState('commit').catch(() => {});
   expect(popups[0].url()).toContain('github.com/ardaakman');
+});
+
+test('walking into the bush by the pond rustles it and hides you in the leaves', async ({ page }) => {
+  await gameReady(page);
+  const bush = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'bush'));
+  await walkTo(page, bush.x + bush.w / 2);
+  await page.waitForFunction(() => window.__game.inBush === true, null, { timeout: 2000 });
+  await walkTo(page, bush.x - 30);
+  await page.waitForFunction(() => window.__game.inBush === false, null, { timeout: 2000 });
 });
 
 test('simple mode toggle goes to the simple page and remembers it', async ({ page }) => {
@@ -617,12 +625,7 @@ test('walking and jumping anywhere counts: no walk tip in the hub afterwards', a
   await expect(page.locator('#tip')).toBeHidden();
 });
 
-test('the crystal hint says to jump, and the hammock has its own words', async ({ page }) => {
-  await openRoom(page, 'socials');
-  await roomReady(page, 'socials');
-  const c = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'crystal'));
-  await walkTo(page, c.x + c.w / 2);
-  await expect(page.locator('#hint')).toContainText('jump');
+test('the hammock has its own words', async ({ page }) => {
   await openRoom(page, 'island');
   await roomReady(page, 'island');
   const h = await page.evaluate(() => window.__game.things.find((t) => t.hammock));

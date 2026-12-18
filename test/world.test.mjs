@@ -11,8 +11,9 @@ test('each thing answers only its own action', () => {
   assert.equal(triggerFor(to('lift', 'blog'), 'up'), null);
   assert.equal(triggerFor(to('moth', 'socials'), 'up'), 'travel');
   assert.equal(triggerFor(to('moth', 'socials'), 'down'), null);
-  assert.equal(triggerFor({ kind: 'crystal' }, 'strike'), 'link');
-  assert.equal(triggerFor({ kind: 'crystal' }, 'up'), null);
+  assert.equal(triggerFor({ kind: 'linksign' }, 'up'), 'link');
+  assert.equal(triggerFor({ kind: 'linksign' }, 'strike'), null);
+  assert.equal(triggerFor({ kind: 'bush' }, 'up'), null);
   assert.equal(triggerFor({ kind: 'bench' }, 'up'), 'hello');
   assert.equal(triggerFor({ kind: 'stone' }, 'up'), 'read');
   assert.equal(triggerFor(to('door', 'about'), 'strike'), null);

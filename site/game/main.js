@@ -81,7 +81,7 @@ async function boot() {
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
   const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
-  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawSignpost, WATER_LINE } = secrets;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawSignpost, drawBush, drawLinkSign, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
   const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
 
@@ -129,7 +129,7 @@ async function boot() {
   // ---------- shared state ----------
   const state = { panelOpen: false, transitioning: false };
   const linkGate = createGate(800, () => performance.now());
-  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [], splashes: 0 });
+  const G = (window.__game = { ready: false, moving: true, room: 'hub', player: { x: 0, y: 0 }, things: [], critters: [], splashes: 0, inBush: false });
   // People who ask for less motion get no screen shake.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shake = (n) => { if (!calm) k.shake(n); };
@@ -268,20 +268,19 @@ async function boot() {
         }]);
         const s = k.add([k.sprite('tablet', { frame: 0 }), k.pos(cx, GROUND_Y), k.anchor('bot'), k.z(-6)]);
         k.loop(0.9, () => { s.frame = s.frame ? 0 : 1; });
-      } else if (t.kind === 'crystal') {
-        const glyph = `glyph-${t.link}`;
-        const c = k.add([k.sprite('crystal'), k.pos(cx, CEILING_Y - 10), k.anchor('top'), k.rotate(0), k.scale(1), k.z(-4)]);
-        const chainLen = t.y - (CEILING_Y - 10);
-        c.pos.y = t.y;
-        k.add([k.z(-5), {
-          draw() {
-            if (c.hidden) return;
-            k.drawLine({ p1: k.vec2(cx, CEILING_Y - 9), p2: k.vec2(cx + Math.sin(c.angle * Math.PI / 180) * -chainLen, t.y), width: 1, color: col('#3f9a4c') });
-            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 9 + Math.sin(k.time() * 3 + t.x) * 1.5, color: col('#ff9fcf'), opacity: 0.16 });
-          },
+      } else if (t.kind === 'linksign') {
+        const o = { nod: 0 };
+        objs[t.id] = o;
+        k.add([k.z(-6), { draw() { drawLinkSign(k, t, o.nod); } }]);
+      } else if (t.kind === 'bush') {
+        // Back leaves behind the traveller, front leaves over them.
+        const o = { rustle: 0 };
+        objs[t.id] = o;
+        k.add([k.z(-7), {
+          update() { o.rustle = Math.max(0, o.rustle - k.dt() * 2); },
+          draw() { drawBush(k, t, { rustle: o.rustle, seed: room }); },
         }]);
-        c.onUpdate(() => { c.angle = Math.sin(k.time() * 1.3 + t.x) * 4; });
-        objs[t.id] = { sprite: c, glyph };
+        k.add([k.z(11), { draw() { drawBush(k, t, { rustle: o.rustle, front: true, seed: room + 'front' }); } }]);
       } else if (t.kind === 'lift') {
         const l = { y: t.y };
         objs[t.id] = l;
@@ -731,9 +730,9 @@ async function boot() {
           if (reach) return t;
           continue;
         }
-        const pad = t.kind === 'crystal' ? 8 : 4;
+        if (t.kind === 'bush') continue;
+        const pad = 4;
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
-        if (t.kind === 'crystal' && objs[t.id].sprite.hidden) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
         if (d < bestD) { bestD = d; best = t; }
       }
@@ -745,7 +744,7 @@ async function boot() {
       if (t.kind === 'chest') return objs[t.id].open ? '↑ read the note' : '↑ open';
       if (t.kind === 'sign') return t.text;
       if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
-      if (t.kind === 'crystal') return `jump + x  ${t.link}`;
+      if (t.kind === 'linksign') return `↑ ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
       if (t.kind === 'shrine') return `↑ ${t.item.name}`;
       if (t.kind === 'stele') return `↑ ${t.item.title}`;
@@ -754,7 +753,7 @@ async function boot() {
       return '';
     };
     const hintTop = (t) => {
-      if (t.kind === 'crystal') return t.y + t.h + 26;
+      if (t.kind === 'linksign') return t.y - 6;
       if (t.kind === 'engraving') return t.y - 12;
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
@@ -805,6 +804,9 @@ async function boot() {
             html: `<p>${content.hello.text}</p><p class="links"><a href="${content.hello.url}" target="_blank" rel="noopener">${content.hello.label} ↗</a></p>`,
           }),
         });
+      } else if (action === 'link') {
+        if (!linkGate(t.link)) return;
+        openLink(t, o);
       } else if (action === 'project') {
         const p = t.item;
         show({
@@ -857,15 +859,6 @@ async function boot() {
       s.onUpdate(() => { s.pos = player.pos.add(facing * 3, -9); });
       // Hit box in front of the character, from a little above the head down to the ground.
       const box = strikeBox(player.pos, facing, player.isGrounded());
-      for (const t of things) {
-        if (t.kind !== 'crystal') continue;
-        const o = objs[t.id];
-        if (o.sprite.hidden) continue;
-        if (!overlaps(box, t)) continue;
-        if (!linkGate(t.link)) continue;
-        breakCrystal(t, o);
-        break;
-      }
       for (const c of critters) {
         if (c.dead || !overlaps(box, { x: c.x - 4, y: GROUND_Y - 6, w: 8, h: 6 })) continue;
         if (!hitCritter(c, facing)) continue;
@@ -883,25 +876,17 @@ async function boot() {
       }
     }
 
-    function breakCrystal(t, o) {
-      const c = o.sprite;
-      c.hidden = true;
-      const center = k.vec2(t.x + t.w / 2, t.y + 9);
-      shards(center);
+    // A link sign nods, its mark floats up in a ring of sparkles, and the link opens in a new tab.
+    function openLink(t, o) {
+      const center = k.vec2(t.x + t.w / 2, GROUND_Y - 19);
+      k.tween(0, 1, 0.35, (v) => { o.nod = v; }).onEnd(() => { o.nod = 0; });
       ring(center);
-      shake(2);
-      k.debug.timeScale = 0.05;
-      setTimeout(() => { k.debug.timeScale = 1; }, 60);
-      const g = k.add([k.sprite(o.glyph), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
+      puff(center, 8, { c: '#ffe9a8', spread: 26, up: 18 });
+      const g = k.add([k.sprite(`glyph-${t.link}`), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
       k.tween(center.y, center.y - 18, 0.9, (v) => { g.pos.y = v; }, k.easings.easeOutQuad);
       k.wait(0.5, () => k.tween(1, 0, 0.4, (v) => { g.opacity = v; }).onEnd(() => g.destroy()));
       const link = content.links.find((l) => l.id === t.link);
       window.open(link.url, '_blank', 'noopener');
-      k.wait(1.6, () => {
-        c.hidden = false;
-        c.scale = k.vec2(0, 0);
-        k.tween(0, 1, 0.5, (v) => { c.scale = k.vec2(v, v); }, k.easings.easeOutBack);
-      });
     }
 
     // Jump keys: remembered for a moment, so a press just before landing still counts.
@@ -992,6 +977,17 @@ async function boot() {
         G.hint = null;
       }
 
+      // The bush rustles while you walk through it, with a puff of leaves as you step in.
+      let inBush = false;
+      for (const t of things) {
+        if (t.kind !== 'bush' || player.hidden) continue;
+        if (player.pos.x < t.x + 4 || player.pos.x > t.x + t.w - 4) continue;
+        inBush = true;
+        if (Math.abs(vx) > 10) objs[t.id].rustle = 1;
+        if (!G.inBush) puff(player.pos.add(0, -8), 8, { c: '#7fd16a', spread: 26, up: 20, life: 0.6 });
+      }
+      G.inBush = inBush;
+
       // The first-visit tip floats over the traveller's head until it is done.
       if (tip === 'walk' && !state.transitioning) {
         tipFrom ??= player.pos.x;
@@ -1047,7 +1043,7 @@ async function boot() {
   });
   document.getElementById('stage').addEventListener('mousedown', () => setTimeout(() => canvas.focus()));
 
-  // Kaplay hears keys only on the canvas. When the page loses focus (for example a crystal
+  // Kaplay hears keys only on the canvas. When the page loses focus (for example a link sign
   // opened a new tab), the key-up goes elsewhere; release every game key so none stays held.
   const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x', 'a', 'd', 'w', 's', 'z', 'k', 'j'];
   const releaseKeys = () => {

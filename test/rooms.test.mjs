@@ -36,9 +36,20 @@ test('every room has one way out, the same kind as the hub entrance that leads i
   }
 });
 
-test('the socials room holds a crystal per link and the bench', () => {
+test('the socials room holds a signpost per link, standing on the walkway, and the bench', () => {
   const l = roomLayout('socials', content.links);
-  assert.deepEqual(l.things.filter((t) => t.kind === 'crystal').map((t) => t.link), ['github', 'linkedin', 'twitter']);
+  const signs = l.things.filter((t) => t.kind === 'linksign');
+  assert.deepEqual(signs.map((t) => t.link), ['github', 'linkedin', 'twitter']);
+  assert.equal(l.things.some((t) => t.kind === 'crystal'), false);
+  const exit = l.things.find((t) => t.to === 'hub');
+  const bench = l.things.find((t) => t.kind === 'bench');
+  let prev = exit.x + exit.w;
+  for (const s of signs) {
+    assert.equal(s.y + s.h, 148, `${s.link} stands on the ground`);
+    assert.ok(s.x >= SOCIALS_EDGE && s.x >= prev + 8, `${s.link} on the walkway, apart from the last thing`);
+    prev = s.x + s.w;
+  }
+  assert.ok(prev + 8 <= bench.x, 'the last sign is apart from the bench');
   assert.equal(l.things.filter((t) => t.kind === 'bench').length, 1);
   assert.equal(l.width, 320);
 });
@@ -125,4 +136,15 @@ test('the island is left by the same boat, waiting off the shore, and has a ches
 test('critters stay on dry land', () => {
   for (const [, b] of groundSegments('hub', HUB_WIDTH)) assert.ok(b <= POND.jettyStart, `${b}`);
   for (const [a, b] of groundSegments('island', 320)) assert.ok(a >= ISLAND.shoreX + 4 && b <= 312, `${a}-${b}`);
+});
+
+test('the bush stands between the pond signpost and the jetty, across the edge where the view pans', async () => {
+  const { SCREEN_SWITCH } = await import('../site/game/movement.js');
+  const sign = THINGS.find((t) => t.id === 'pond-sign');
+  const bush = THINGS.find((t) => t.kind === 'bush');
+  assert.ok(bush, 'a bush in the hub');
+  assert.ok(sign.x + sign.w <= bush.x, 'the sign comes first');
+  assert.ok(bush.x + bush.w <= POND.jettyStart, 'the bush is before the jetty');
+  assert.ok(bush.x < SCREEN_SWITCH.right && SCREEN_SWITCH.right < bush.x + bush.w, 'you are in the bush when the view pans');
+  assert.ok(bush.x + bush.w > 320, 'it runs off the first screen');
 });
