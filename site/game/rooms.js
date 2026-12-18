@@ -18,11 +18,13 @@ export function hashFor(room) {
 
 const KIND = { about: 'stone', projects: 'shrine', blog: 'stele' };
 
-// The small creatures you talk to in the about, blog and socials rooms. The thing kinds keep their
-// old names (stone, stele, linksign) for what they do; each one is drawn as a creature.
+// Who you talk to. People stroll about the about and blog rooms; in the socials room small animals
+// hold up the links. The thing kinds keep their old names (stone, stele, linksign) for what they do.
+export const PEOPLE = ['gardener', 'baker', 'scholar', 'sailor'];
 export const CREATURES = ['owl', 'frog', 'snail', 'hedgehog'];
-const FIRST_CREATURE = { about: 0, blog: 1, socials: 2 };
-const creatureFor = (room, i) => CREATURES[(FIRST_CREATURE[room] + i) % CREATURES.length];
+const FIRST_PERSON = { about: 0, blog: 2 };
+const personFor = (room, i) => PEOPLE[(FIRST_PERSON[room] + i) % PEOPLE.length];
+const creatureFor = (i) => CREATURES[(2 + i) % CREATURES.length];
 const SPACING = 72;
 const START_X = 64;
 
@@ -62,7 +64,7 @@ export function roomLayout(room, items) {
   }
   if (room === 'socials') {
     const signs = items.map((l, i) => ({
-      id: `sign-${l.id}`, kind: 'linksign', link: l.id, creature: creatureFor('socials', i), x: 84 + i * 44, y: GROUND_Y - 24, w: 20, h: 24,
+      id: `sign-${l.id}`, kind: 'linksign', link: l.id, creature: creatureFor(i), x: 84 + i * 44, y: GROUND_Y - 24, w: 20, h: 24,
     }));
     return { width: 320, things: [exit, ...signs, { id: 'bench', kind: 'bench', x: 236, y: GROUND_Y - 10, w: 30, h: 10 }] };
   }
@@ -74,7 +76,7 @@ export function roomLayout(room, items) {
   const things = items.map((item, i) => ({
     id: `${room}-${i}`,
     kind: KIND[room],
-    ...(room in FIRST_CREATURE ? { creature: creatureFor(room, i) } : {}),
+    ...(room in FIRST_PERSON ? { person: personFor(room, i) } : {}),
     x: Math.round(offset + SPACING * i),
     y: GROUND_Y - 30,
     w: 24,
@@ -82,4 +84,13 @@ export function roomLayout(room, items) {
     item,
   }));
   return { width, things: [exit, ...things] };
+}
+
+// Back from a blog post you stand just left of the one who holds it, facing them. Hosts may drop
+// ".html" or add a "/" to the address, so compare without those.
+const postPath = (u) => (u || '').replace(/\/$/, '').replace(/\.html$/, '');
+export function returnSpot(things, url) {
+  if (!url) return null;
+  const t = things.find((x) => x.item?.url && postPath(x.item.url) === postPath(url));
+  return t ? { x: t.x + t.w / 2 - 14, facing: 1 } : null;
 }

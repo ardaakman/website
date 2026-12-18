@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { parseRoute, roomLayout, hashFor, groundSegments, SOCIALS_EDGE, CREATURES } from '../site/game/rooms.js';
+import { parseRoute, roomLayout, hashFor, groundSegments, SOCIALS_EDGE, CREATURES, PEOPLE } from '../site/game/rooms.js';
 import { THINGS } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
@@ -149,14 +149,30 @@ test('the bush stands before the jetty, across the edge where the view pans', as
   assert.ok(bush.x + bush.w > 320, 'it runs off the first screen');
 });
 
-test('the things you talk to are small creatures, never two of a kind side by side', () => {
-  const rooms = [['about', [{}, {}, {}, {}, {}]], ['blog', [{}, {}, {}]], ['socials', content.links]];
-  for (const [room, items] of rooms) {
+test('people roam the about and blog rooms; animals hold the links in the socials room', () => {
+  const rooms = [['about', [{}, {}, {}, {}, {}], 'person', PEOPLE], ['blog', [{}, {}, {}], 'person', PEOPLE], ['socials', content.links, 'creature', CREATURES]];
+  for (const [room, items, field, names] of rooms) {
     const talkers = roomLayout(room, items).things.filter((t) => ['stone', 'stele', 'linksign'].includes(t.kind));
     assert.equal(talkers.length, items.length, room);
     for (const [i, t] of talkers.entries()) {
-      assert.ok(CREATURES.includes(t.creature), `${room} ${i}: ${t.creature}`);
-      if (i) assert.notEqual(t.creature, talkers[i - 1].creature, `${room} ${i}`);
+      assert.ok(names.includes(t[field]), `${room} ${i}: ${t[field]}`);
+      assert.equal(t[field === 'person' ? 'creature' : 'person'], undefined, `${room} ${i}: one or the other`);
+      if (i) assert.notEqual(t[field], talkers[i - 1][field], `${room} ${i}: not the same as the one before`);
     }
   }
+});
+
+test('back from a blog post, you stand beside the creature that holds it', async () => {
+  const { returnSpot } = await import('../site/game/rooms.js');
+  const posts = [{ title: 'A', url: '/blog/a.html' }, { title: 'B', url: '/blog/notes/b.html' }];
+  const { things } = roomLayout('blog', posts);
+  const b = things.find((t) => t.item?.url === '/blog/notes/b.html');
+  const spot = returnSpot(things, '/blog/notes/b.html');
+  assert.ok(spot.x < b.x + b.w / 2 && spot.x > b.x - 24, `beside it: ${spot.x}`);
+  assert.equal(spot.facing, 1, 'facing it');
+  // Hosts may drop ".html" from the address.
+  assert.deepEqual(returnSpot(things, '/blog/notes/b'), spot);
+  assert.deepEqual(returnSpot(things, '/blog/notes/b/'), spot);
+  assert.equal(returnSpot(things, '/blog/gone.html'), null);
+  assert.equal(returnSpot(things, null), null);
 });

@@ -171,7 +171,7 @@
 <body>
   <div class="container">
     <div class="fun-bar">
-      <a class="fun-back" href="/#/blog">↑ ride the lift back</a>
+      <a class="fun-back" href="/#/blog">esc · back to the garden</a>
       <button class="fun-simple" type="button">simple mode</button>
     </div>
     <header>
@@ -312,6 +312,15 @@ When you are done, write your answers to /home/voter/ballot.json in exactly this
       document.documentElement.classList.toggle('fun', m === 'game');
     };
     document.querySelector('.fun-simple').addEventListener('click', () => setMode('simple'));
+    // Back to the game's blog room, beside the one who holds this post: the button or esc.
+    const backToGame = () => {
+      try { sessionStorage.setItem('return-post', location.pathname); } catch (e) { /* storage blocked */ }
+      location.href = '/#/blog';
+    };
+    document.querySelector('.fun-back').addEventListener('click', (e) => { e.preventDefault(); backToGame(); });
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.documentElement.classList.contains('fun')) backToGame();
+    });
     document.querySelector('.fun-on').addEventListener('click', () => setMode('game'));
   </script>
 </body>

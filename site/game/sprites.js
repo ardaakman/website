@@ -43,6 +43,13 @@ export const PALETTE = {
   V: '#3f9a4c', // leaf
   f: '#ff8fb8', // pink flower
   n: '#ffe066', // yellow flower
+  c: '#b07850', // villager skin
+  d: '#8a5a3a', // villager skin shade
+  x: '#c4553a', // red hair
+  X: '#e07a52', // red hair light
+  h: '#2b2b33', // black hair
+  l: '#4a4a58', // black hair light
+  B: '#ff8f5c', // orange scarf
 };
 
 // ---------- character (12 x 16) ----------
@@ -72,7 +79,7 @@ const LEGS = {
   tuck: ['...kbbbbk...', '....kkkk....'],
   spread: ['.kbk....kbk.', 'kk........kk'],
 };
-const body = (scarf, hands, legs) => [...HEAD, UECK, ...SCARF[scarf], hands, HEM, ...LEGS[legs]];
+const body = (scarf, hands, legs, head = HEAD) => [...head, UECK, ...SCARF[scarf], hands, HEM, ...LEGS[legs]];
 const idle0 = body('low', HAUDS.down, 'stand');
 const idle1 = ['............', ...HEAD, UECK, SCARF.low[0], SCARF.low[1], HAUDS.down, HEM, ...LEGS.stand];
 const walk = [
@@ -90,6 +97,40 @@ const hang = [
   '..kSk..kSk..', '..kUk..kUk..', ...HEAD.slice(0, 6), '.kHHHHzHHHk.', UECK,
   '.kRRRRRRRRk.', '.kUUUUUUUUk.', '..kUUUUUUk..', '...kbkkbk...', '...kbkkbk...', '...kk..kk...',
 ];
+
+// ---------- people (12 x 16) ----------
+// The villagers you talk to: the traveller's body with their own head and colours, and no glasses
+// or beard. Heads use the same letters as the traveller's (H hair, S skin, U for a hood), then the
+// whole frame is recoloured.
+const HEADS = {
+  short: ['...kkkkkk...', '..kHHHHHHk..', '.kHHHHHHjHk.', '.kHSSSSSSSk.', '.kHSSeSSeSk.', '.kHSSSSSSSk.', '.kHSSSzSSSk.', '..kSSSSSSk..'],
+  hat: ['...kyyyyk...', '..kyiiiiyk..', 'kyyyyyyyyyyk', '.kHSSSSSSSk.', '.kHSSeSSeSk.', '.kHSSSSSSSk.', '.kHSSSzSSSk.', '..kSSSSSSk..'],
+  bun: ['..kkkkkkk...', '.kHHHHHHHk..', 'kHHHHHHHjHk.', 'kHHSSSSSSSk.', 'kHHSSeSSeSk.', 'kHHSSSSSSSk.', '.kHSSSzSSSk.', '..kSSSSSSk..'],
+  hood: ['...kkkkkk...', '..kUUUUUUk..', '.kUUUUUUmUk.', '.kUSSSSSSUk.', '.kUSeSSeSUk.', '.kUSSSSSSUk.', '.kUSSzSSSUk.', '..kUUUUUUk..'],
+};
+function person(head, colours) {
+  const h = HEADS[head];
+  const frames = [
+    body('low', HAUDS.down, 'stand', h),
+    ['............', ...h, UECK, SCARF.low[0], SCARF.low[1], HAUDS.down, HEM, ...LEGS.stand],
+    body('low', HAUDS.fwd, 'w0', h),
+    body('high', HAUDS.down, 'w1', h),
+    body('low', HAUDS.back, 'w0', h),
+    body('high', HAUDS.down, 'w1', h),
+  ];
+  const paint = (row) => [...row].map((ch) => colours[ch] ?? ch).join('');
+  return frames.map((f) => f.map(paint));
+}
+const PEOPLE_SPRITES = {
+  // A straw hat, a green smock and a yellow scarf.
+  gardener: person('hat', { H: 'M', j: 'N', U: 'V', m: 'v', R: 'n', r: 'y' }),
+  // Red hair, a cream apron and a pink scarf.
+  baker: person('short', { H: 'x', j: 'X', U: 'q', m: 'W', R: 'f', r: 'P' }),
+  // A purple hood and robe, a parchment scarf, darker skin.
+  scholar: person('hood', { U: 'E', m: 'L', R: 'q', r: 'q', S: 'c', z: 'd' }),
+  // Black hair in a bun, a sea-blue coat and an orange scarf.
+  sailor: person('bun', { H: 'h', j: 'l', U: 'D', m: 'C', R: 'B', r: 'y' }),
+};
 
 // ---------- strike arc (16 x 16), drawn from code ----------
 function arcFrame(a0, a1, r0, r1) {
@@ -256,6 +297,10 @@ export const SPRITES = {
   moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
   bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   crab: { frames: crabFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
+  ...Object.fromEntries(Object.entries(PEOPLE_SPRITES).map(([name, frames]) => [`person-${name}`, {
+    frames,
+    anims: { idle: { from: 0, to: 1, loop: true, speed: 1.6 }, walk: { from: 2, to: 5, loop: true, speed: 8 } },
+  }])),
   'creature-owl': { frames: owl },
   'creature-frog': { frames: frog },
   'creature-snail': { frames: snail },

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPRITES, PALETTE } from '../site/game/sprites.js';
-import { CREATURES } from '../site/game/rooms.js';
+import { CREATURES, PEOPLE } from '../site/game/rooms.js';
 import { stripFrames } from '../site/game/pixels.js';
 
 for (const [name, s] of Object.entries(SPRITES)) {
@@ -41,4 +41,21 @@ test('each creature has a sprite with two idle frames, and stands on its feet', 
     }
   }
   assert.equal(SPRITES.tablet, undefined, 'no more sign tablets');
+});
+
+test('each person is traveller-sized, with idle and walk frames, and no glasses or beard', () => {
+  for (const p of PEOPLE) {
+    const s = SPRITES[`person-${p}`];
+    assert.ok(s, p);
+    assert.equal(s.frames.length, 6, `${p}: two idle and four walk frames`);
+    assert.deepEqual(Object.keys(s.anims).sort(), ['idle', 'walk'], p);
+    for (const f of s.frames) {
+      assert.equal(f.length, 16, p);
+      assert.ok(f.every((r) => r.length === 12), p);
+      assert.ok(!f.join('').includes('w'), `${p}: no glasses`);
+    }
+  }
+  // Each looks different from the others.
+  const looks = PEOPLE.map((p) => SPRITES[`person-${p}`].frames[0].join(''));
+  assert.equal(new Set(looks).size, PEOPLE.length);
 });

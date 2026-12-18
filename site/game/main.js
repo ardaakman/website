@@ -61,7 +61,7 @@ if (mode === 'simple') {
 }
 
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib, villagers] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -74,13 +74,15 @@ async function boot() {
     import('./movement.js'),
     import('./secrets.js'),
     import('./audio.js'),
+    import('./villagers.js'),
   ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
   const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
   const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
-  const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
+  const { makeVillager, stepVillager } = villagers;
+  const { parseRoute, hashFor, roomLayout, groundSegments, returnSpot, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
   const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawBubble, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
@@ -164,6 +166,15 @@ async function boot() {
 
   const col = (h) => k.Color.fromHex(h);
   const ABOUT_TITLES = ['what i do', "where i've been", 'what i like', 'reach out'];
+
+  // Which post the visitor left the blog room for; read once, when the blog room is built.
+  function takeReturnPost() {
+    try {
+      const url = sessionStorage.getItem('return-post');
+      sessionStorage.removeItem('return-post');
+      return url;
+    } catch { return null; }
+  }
 
   function setFade(on) {
     fade.classList.toggle('on', on);
@@ -275,7 +286,21 @@ async function boot() {
     const objs = {};
     for (const t of things) {
       const cx = t.x + t.w / 2;
-      if (t.creature) {
+      if (t.person) {
+        // Someone strolling about. They stop and turn to you when you come near, and hop a little
+        // when you talk. Their thing moves with them, so the hint and ↑ follow them.
+        const v = makeVillager(t.x + t.w / 2);
+        objs[t.id] = v;
+        const who = k.add([k.sprite(`person-${t.person}`, { anim: 'idle' }), k.pos(v.x, GROUND_Y), k.anchor('bot'), k.z(-6)]);
+        who.onUpdate(() => {
+          if (!state.transitioning && !state.panelOpen) stepVillager(v, k.dt(), player.pos.x);
+          t.x = v.x - t.w / 2;
+          who.pos = k.vec2(Math.round(v.x), GROUND_Y - Math.round(Math.sin(v.hop * Math.PI) * 4));
+          who.flipX = v.dir < 0;
+          const anim = v.walking ? 'walk' : 'idle';
+          if (who.getCurAnim()?.name !== anim) who.play(anim);
+        });
+      } else if (t.creature) {
         // A small creature to talk to. It turns to face you, blinks now and then, and hops when
         // you talk to it. In the socials room it holds up its link's mark in a speech bubble.
         const o = { hop: 0 };
@@ -498,8 +523,11 @@ async function boot() {
     // ---------- the player ----------
     // In a room you arrive through its way out; in the hub, through the entrance of the room you left.
     // Back from the island you arrive by boat at the pond.
-    const entry = things.find((t) => t.to === prevRoom) ?? things.find((t) => t.back);
-    const spawnX = entry ? entry.x + entry.w / 2 + 16 : SPAWN.x;
+    // Back from a blog post (its back button, esc, or the browser's back), you stand beside the
+    // one who holds that post, with no ride in.
+    const back = room === 'blog' ? returnSpot(things, takeReturnPost()) : null;
+    const entry = back ? null : things.find((t) => t.to === prevRoom) ?? things.find((t) => t.back);
+    const spawnX = back ? back.x : entry ? entry.x + entry.w / 2 + 16 : SPAWN.x;
     const spawn = { x: Math.min(Math.max(spawnX, EDGE + 8), width - EDGE - 8), y: GROUND_Y };
     const player = k.add([
       k.sprite('player', { anim: 'idle' }),
@@ -518,7 +546,7 @@ async function boot() {
     followCamera(cam, { x: spawn.x, facing: 1, width, dt: 10, screens: room === 'hub' }); // start where the traveller is
     let stepT = 0;
     let bushT = 0; // time since the last rustle while pushing through the bush
-    let facing = 1;
+    let facing = back?.facing ?? 1;
     let strikeT = 0;
     let strikeCooldown = 0;
     let sitting = false;
@@ -753,7 +781,7 @@ async function boot() {
           continue;
         }
         if (t.kind === 'bush') continue;
-        const pad = 4;
+        const pad = t.person ? 8 : 4; // people move a little, so they are a little easier to reach
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
         if (d < bestD) { bestD = d; best = t; }
@@ -776,6 +804,7 @@ async function boot() {
     const hintTop = (t) => {
       if (t.kind === 'linksign') return GROUND_Y - 31; // over the speech bubble
       if (t.creature) return GROUND_Y - 18; // just over the creature's head
+      if (t.person) return GROUND_Y - 22; // just over the person's head
       if (t.kind === 'engraving') return t.y - 12;
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
@@ -865,6 +894,7 @@ async function boot() {
           note();
         });
       } else if (action === 'post') {
+        try { sessionStorage.setItem('return-post', t.item.url); } catch { /* storage blocked */ }
         talk(t, o);
         sound.play('page');
         state.transitioning = true;
@@ -907,7 +937,7 @@ async function boot() {
 
     // A creature hops and speaks in its own voice.
     function talk(t, o) {
-      sound.play(audioLib.voiceFor(t.creature));
+      sound.play(audioLib.voiceFor(t.creature ?? t.person));
       k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
     }
 

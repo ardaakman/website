@@ -691,14 +691,14 @@ test('the door creaks going in, and again coming out in the room', async ({ page
   expect(await played(page)).not.toContain('whoosh');
 });
 
-test('a creature answers in its own voice and its page turns; the bench creaks as you sit', async ({ page }) => {
+test('a villager answers when you talk and the page turns; the bench creaks as you sit', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
   const stoneX = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').x + 8);
   await walkTo(page, stoneX);
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
-  await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['hoot', 'page'])); // the first is an owl
+  await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['talk', 'page']));
   await page.keyboard.press('Escape');
   await openRoom(page, 'socials');
   await page.waitForFunction(() => window.__game.moving === false);
@@ -759,4 +759,41 @@ test('the lift back from a post comes out in the blog room', async ({ page }) =>
   await page.goto('/blog/how-do-models-vote.html');
   await page.click('.fun-back');
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog');
+});
+
+// Read the first post from the blog room; return to the creature that holds it.
+async function readFirstPost(page) {
+  await openRoom(page, 'blog');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const stele = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stele'));
+  await walkTo(page, stele.x + stele.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForURL(/\/blog\/.+\.html$/);
+  return stele;
+}
+const besideIt = async (page, stele) => {
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog' && window.__game.moving === false);
+  const x = await page.evaluate(() => window.__game.player.x);
+  expect(Math.abs(x - (stele.x + stele.w / 2))).toBeLessThan(24);
+};
+
+test('esc on a post rides back to the blog room, beside the creature that holds the post', async ({ page }) => {
+  const stele = await readFirstPost(page);
+  await page.keyboard.press('Escape');
+  await besideIt(page, stele);
+});
+
+test('the browser back button from a post also comes back beside its creature', async ({ page }) => {
+  const stele = await readFirstPost(page);
+  await page.goBack();
+  await besideIt(page, stele);
+});
+
+test('people stroll about the about room, and stop to face you when you come near', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const people = () => page.evaluate(() => window.__game.things.filter((t) => t.person).map((t) => t.x));
+  const x0 = await people();
+  expect(x0.length).toBeGreaterThan(0);
+  await expect.poll(async () => (await people()).some((x, i) => Math.abs(x - x0[i]) > 2), { timeout: 8000 }).toBe(true);
 });
