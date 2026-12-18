@@ -80,7 +80,11 @@ test('gate to the projects room and back through the same gate', async ({ page }
 test('lift down to the blog room and back up on the same lift', async ({ page }) => {
   await roundTrip(page, 'blog', 'ArrowDown', 'ArrowUp');
   await openRoom(page, 'blog');
-  expect(await page.evaluate(() => window.__game.things.map((t) => t.kind))).toContain('engraving');
+  // One sign per post in the blog list, or the empty engraving when there are none.
+  const posts = await page.evaluate(() => fetch('/blog/posts.json').then((r) => r.json()));
+  const kinds = await page.evaluate(() => window.__game.things.map((t) => t.kind));
+  if (posts.length) expect(kinds.filter((k) => k === 'stele').length).toBe(posts.length);
+  else expect(kinds).toContain('engraving');
 });
 
 test('moth up to the socials room and back down on the same moth', async ({ page }) => {
