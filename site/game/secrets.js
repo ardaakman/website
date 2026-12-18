@@ -31,17 +31,16 @@ export function drawBush(k, t, { rustle = 0, front = false, seed = 'bush' }) {
   }
 }
 
-// A signpost for one link: a post and a board with the link's mark. `nod` (0..1) tips the board
-// when it is used.
-export function drawLinkSign(k, t, nod = 0) {
+// A speech bubble with a link's mark in it. `tip` is the point of its tail, just over the head.
+export function drawBubble(k, link, tip) {
   const col = (h) => k.Color.fromHex(h);
-  const cx = t.x + t.w / 2;
-  const tip = Math.round(Math.sin(nod * Math.PI) * -3);
-  k.drawRect({ pos: k.vec2(cx - 1, GROUND_Y - 16), width: 3, height: 16, color: col(WOOD.dark) });
-  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 25 + tip), width: 16, height: 12, color: col(WOOD.mid) });
-  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 25 + tip), width: 16, height: 1, color: col(WOOD.light) });
-  k.drawRect({ pos: k.vec2(cx - 8, GROUND_Y - 14 + tip), width: 16, height: 1, color: col(WOOD.dark) });
-  k.drawSprite({ sprite: `glyph-${t.link}`, pos: k.vec2(cx - 3, GROUND_Y - 23 + tip) });
+  const x = Math.round(tip.x) - 6;
+  const y = Math.round(tip.y) - 12;
+  k.drawRect({ pos: k.vec2(x, y), width: 11, height: 10, color: col('#14181c') });
+  k.drawRect({ pos: k.vec2(x + 1, y + 1), width: 9, height: 8, color: col('#2c3e5c') });
+  k.drawRect({ pos: k.vec2(x + 3, y + 10), width: 3, height: 1, color: col('#14181c') });
+  k.drawRect({ pos: k.vec2(x + 4, y + 11), width: 1, height: 1, color: col('#14181c') });
+  k.drawSprite({ sprite: `glyph-${link}`, pos: k.vec2(x + 2, y + 1) });
 }
 
 // Water from x0 to x1: bands, a moving shine and small ripples. Drawn under the boats.
@@ -74,7 +73,7 @@ export function addWater(k, { x0, x1, seed, sunset = false }) {
 }
 
 // A jump-out-of-the-water fish now and then, for the pond.
-export function addFish(k, { x0, x1 }) {
+export function addFish(k, { x0, x1, onPlop = null }) {
   const col = (h) => k.Color.fromHex(h);
   k.loop(3.2, () => {
     if (Math.random() < 0.4) return;
@@ -93,6 +92,7 @@ export function addFish(k, { x0, x1 }) {
     k.tween(0, 1, 0.8, (v) => { f.t = v; }, k.easings.linear).onEnd(() => {
       o.destroy();
       splashRing(k, k.vec2(x + dir * 18, WATER_LINE));
+      onPlop?.();
     });
   });
 }

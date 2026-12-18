@@ -40,6 +40,15 @@ const C = {
 };
 
 // Gate / doorway pixel map (30 x 38): mossy stone arch with a dark opening.
+// The first open row of the arch's opening in column x (5..24): lower at the sides, where the
+// round top curves down. Gate bars and the light start here, so they never cover the stone.
+export function gateOpeningTop(x) {
+  const cx = x - 14.5;
+  let y = 0;
+  while (y < 15 && Math.hypot(cx, y - 15) > 10) y++;
+  return y;
+}
+
 export function archMap() {
   const rows = [];
   for (let y = 0; y < 38; y++) {

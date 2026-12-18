@@ -1,0 +1,116 @@
+/* Blog pages in fun mode: the game's night garden around a framed page, like the game's panels.
+   The head script on each blog page adds html.fun when the visitor is in fun mode. */
+
+.fun-bar { display: none; }
+
+html.fun {
+  --bg: #0b1f1c;
+  --text: #f4f1e0;
+  --muted: #c4d3bf;
+  --border: rgba(255, 233, 168, 0.28);
+  --code-bg: rgba(4, 14, 12, 0.65);
+  --glow: #ffe9a8;
+  --display: 'Cormorant Garamond', Georgia, serif;
+}
+
+html.fun body {
+  background-color: var(--bg);
+  /* Soft beams of light and a mossy glow from below. */
+  background-image:
+    linear-gradient(105deg, transparent 30%, rgba(255, 233, 168, 0.05) 38%, transparent 46%),
+    linear-gradient(100deg, transparent 58%, rgba(255, 233, 168, 0.04) 64%, transparent 70%),
+    radial-gradient(ellipse at 50% 120%, rgba(127, 209, 106, 0.12), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* The leafy canopy, pinned along the top like the game's ceiling; the page scrolls under it. */
+html.fun body::after {
+  content: '';
+  position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 2; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 26px 4px, #2f7d55 13px, transparent 14px),
+    radial-gradient(circle at 8px 10px, #24573f 14px, transparent 15px),
+    linear-gradient(#173f31, #173f31);
+  background-size: 52px 34px, 52px 34px, 100% 12px;
+  background-repeat: repeat-x, repeat-x, no-repeat;
+}
+
+/* Fireflies drifting in the dark. */
+html.fun body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 8% 22%, #ffe066 1.5px, transparent 2.5px),
+    radial-gradient(circle at 13% 68%, #ffe066 1.5px, transparent 2.5px),
+    radial-gradient(circle at 4% 84%, #bfe6f2 1.5px, transparent 2.5px),
+    radial-gradient(circle at 18% 41%, #ffe066 1px, transparent 2px),
+    radial-gradient(circle at 87% 30%, #ffe066 1.5px, transparent 2.5px),
+    radial-gradient(circle at 93% 61%, #bfe6f2 1.5px, transparent 2.5px),
+    radial-gradient(circle at 82% 78%, #ffe066 1px, transparent 2px),
+    radial-gradient(circle at 96% 12%, #ffe066 1px, transparent 2px);
+  animation: fun-fireflies 6s ease-in-out infinite alternate;
+}
+@keyframes fun-fireflies {
+  from { opacity: 0.25; transform: translateY(0); }
+  to { opacity: 0.8; transform: translateY(-10px); }
+}
+
+/* The page itself: a framed panel, like the signs you read in the game. */
+html.fun .container {
+  position: relative;
+  margin: 72px auto 56px;
+  padding: 30px 44px 48px;
+  background: linear-gradient(180deg, rgba(18, 44, 38, 0.97), rgba(10, 28, 24, 0.98));
+  border: 1px solid rgba(255, 233, 168, 0.6);
+  box-shadow: 0 0 0 4px rgba(10, 28, 24, 0.9), 0 0 0 5px rgba(255, 233, 168, 0.3), 0 0 40px rgba(255, 233, 168, 0.12);
+}
+html.fun .container::before, html.fun .container::after {
+  content: '❀'; position: absolute; left: 50%; transform: translateX(-50%);
+  font-size: 12px; color: #ff9fcf; padding: 0 8px; line-height: 18px;
+}
+html.fun .container::before { top: -10px; background: #122c26; }
+html.fun .container::after { bottom: -10px; background: #0a1c18; }
+
+/* The way back into the game, and the switch to the plain page. */
+html.fun .fun-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-bottom: 22px;
+}
+.fun-back, .fun-simple, .fun-on {
+  font: 500 12px var(--mono); letter-spacing: 0.08em;
+  color: var(--text); background: rgba(8, 24, 20, 0.6);
+  border: 1px solid rgba(244, 241, 224, 0.35); padding: 7px 12px; cursor: pointer;
+}
+html.fun .fun-back:hover, html.fun .fun-simple:hover,
+html.fun .fun-back:focus-visible, html.fun .fun-simple:focus-visible {
+  border-color: var(--text); box-shadow: 0 0 12px rgba(255, 233, 168, 0.35); outline: none;
+}
+html.fun .theme-toggle, html.fun .fun-on { display: none; }
+
+/* On the plain page, a small way back to fun mode, beside the theme button. */
+.fun-on { color: var(--muted); background: none; border-color: var(--border); padding: 5px 10px; }
+.fun-on:hover { color: var(--text); border-color: var(--text); }
+@media (max-width: 699px), (hover: none) and (pointer: coarse) { .fun-on { display: none; } }
+
+html.fun .site-title, html.fun h1, html.fun h2, html.fun h3 {
+  color: var(--glow); text-shadow: 0 0 12px rgba(255, 233, 168, 0.3);
+}
+html.fun h1 { letter-spacing: 0.02em; }
+html.fun article p, html.fun article ul, html.fun article ol, html.fun blockquote { color: #e3ead6; }
+html.fun article a { color: var(--glow); border-bottom-color: rgba(255, 233, 168, 0.5); }
+html.fun article a:hover { text-shadow: 0 0 8px rgba(255, 233, 168, 0.7); }
+html.fun blockquote { border-left-color: #ff9fcf; }
+html.fun article img {
+  border-radius: 0; border: 2px solid #14181c;
+  box-shadow: 0 0 0 2px rgba(255, 233, 168, 0.45);
+}
+html.fun pre, html.fun code { border-radius: 0; }
+html.fun pre { border: 1px solid var(--border); }
+html.fun ::selection { background: var(--glow); color: #14181c; }
+
+@media (max-width: 640px) {
+  html.fun .container { width: calc(100% - 24px); padding: 22px 18px 36px; margin-top: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.fun body::before { animation: none; }
+}

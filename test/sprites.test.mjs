@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPRITES, PALETTE } from '../site/game/sprites.js';
+import { CREATURES } from '../site/game/rooms.js';
 import { stripFrames } from '../site/game/pixels.js';
 
 for (const [name, s] of Object.entries(SPRITES)) {
@@ -27,4 +28,17 @@ test('the traveller wears glasses and a beard in every frame', () => {
     assert.ok(/HHHH/.test(f[eyes + 2] ?? '') || /HHHH/.test(f[eyes + 3] ?? ''), `frame ${i}: a beard below the cheeks`);
   }
   assert.ok(PALETTE.w, 'a lens colour');
+});
+
+test('each creature has a sprite with two idle frames, and stands on its feet', () => {
+  for (const c of CREATURES) {
+    const s = SPRITES[`creature-${c}`];
+    assert.ok(s, c);
+    assert.equal(s.frames.length, 2, c);
+    for (const f of s.frames) {
+      assert.ok(f.every((r) => r.length === f[0].length), `${c}: rows of one width`);
+      assert.ok(/[^.]/.test(f.at(-1)), `${c}: feet on the bottom row`);
+    }
+  }
+  assert.equal(SPRITES.tablet, undefined, 'no more sign tablets');
 });

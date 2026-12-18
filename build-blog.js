@@ -24,6 +24,8 @@
 
 const fs = require('fs');
 const path = require('path');
+// The game's own mode choice, so a blog page picks fun or simple the same way the home page does.
+const { initialMode, NARROW_PX } = require('./site/game/mode.js');
 
 const ROOT = __dirname;
 const SRC_DIR = path.join(ROOT, 'content', 'blog');
@@ -210,6 +212,23 @@ const HEAD_STYLE = `  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http
     const theme = localStorage.getItem('theme') || 'light';
     if (theme === 'dark') document.documentElement.classList.add('dark-mode');
   </script>
+  <script id="mode-skin">
+    // In fun mode the page wears the game's night-garden skin (see /game/blog-fun.css).
+    (function () {
+      var NARROW_PX = ${NARROW_PX};
+      var initialMode = ${initialMode.toString().replace(/\n/g, '\n      ')};
+      var saved = null;
+      try { saved = localStorage.getItem('mode'); } catch (e) { /* storage blocked */ }
+      var mode = initialMode({
+        saved: saved,
+        touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
+        width: innerWidth,
+        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      });
+      if (mode === 'game') document.documentElement.classList.add('fun');
+    })();
+  </script>
+  <link rel="stylesheet" href="/game/blog-fun.css" />
   <style>
     :root {
       --bg: #ffffff;
@@ -350,6 +369,13 @@ const THEME_SCRIPT = `  <script>
       const isDark = document.documentElement.classList.toggle('dark-mode');
       localStorage.setItem('theme', isDark ? 'dark' : 'light');
     });
+    // Switch between the game skin and the plain page, and remember it, as the home page does.
+    const setMode = (m) => {
+      try { localStorage.setItem('mode', m); } catch (e) { /* storage blocked */ }
+      document.documentElement.classList.toggle('fun', m === 'game');
+    };
+    document.querySelector('.fun-simple').addEventListener('click', () => setMode('simple'));
+    document.querySelector('.fun-on').addEventListener('click', () => setMode('game'));
   </script>`;
 
 const TOGGLE_BUTTON = `<button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
@@ -358,7 +384,11 @@ const TOGGLE_BUTTON = `<button class="theme-toggle" id="theme-toggle" aria-label
         </button>`;
 
 function siteHeader() {
-  return `    <header>
+  return `    <div class="fun-bar">
+      <a class="fun-back" href="/#/blog">↑ ride the lift back</a>
+      <button class="fun-simple" type="button">simple mode</button>
+    </div>
+    <header>
       <a href="/" class="site-title">arda akman</a>
       <nav>
         <a class="nav-link active" href="/blog/">blog</a>
@@ -366,6 +396,7 @@ function siteHeader() {
         <a class="nav-link" href="https://www.linkedin.com/in/arda-akman/" target="_blank" rel="noopener">linkedin</a>
         <a class="nav-link" href="https://x.com/arda_akmann" target="_blank" rel="noopener">twitter</a>
         ${TOGGLE_BUTTON}
+        <button class="fun-on" type="button">fun mode</button>
       </nav>
     </header>`;
 }

@@ -1,7 +1,7 @@
 // Sounds, made in the browser with Web Audio: no sound files to load.
 // Browsers start audio only after the visitor presses a key or clicks, so nothing plays before that.
-// Ambience: waves near water, birdsong in the garden. Effects: steps, jumps, landings, strikes,
-// splashes, chimes and the whoosh of a passage.
+// Ambience: waves near water, birdsong in the garden. Effects: steps on grass, leaves, wood and
+// sand; jumps, landings, strikes; a sound for each passage; pages, pops, plops and chimes.
 
 // How loud the waves are, 0..1. On the island the sea is everywhere; in the hub the pond gets
 // louder as you walk toward it; the other rooms have no water.
@@ -9,6 +9,26 @@ export function waveLevel(room, x, pondX) {
   if (room === 'island') return 1;
   if (room !== 'hub') return 0;
   return Math.max(0, Math.min(1, 1 - (pondX - x) / 220));
+}
+
+// Each passage has its own sound, played when you go in and again when you come out.
+const PASSAGE = { door: 'creak', gate: 'gate', lift: 'clank', moth: 'flap', boat: 'bell' };
+export function passageSound(kind) {
+  return PASSAGE[kind] ?? 'whoosh';
+}
+
+// What a step sounds like here: wood on the jetty and the boats, sand on the island shore, grass
+// everywhere else. (In the bush the leaves rustle instead; the game plays that itself.)
+export function stepSound(room, x, { pondX, shoreX }) {
+  if (room === 'hub' && x >= pondX) return 'wood';
+  if (room === 'island') return x < shoreX ? 'wood' : 'sand';
+  return 'step';
+}
+
+// The creatures you talk to each have a voice.
+const VOICE = { owl: 'hoot', frog: 'ribbit', snail: 'squeak', hedgehog: 'sniff' };
+export function voiceFor(creature) {
+  return VOICE[creature] ?? 'talk';
 }
 
 export function createAudio({ muted = false } = {}) {
@@ -20,6 +40,7 @@ export function createAudio({ muted = false } = {}) {
   let waves = 0;
   let birds = 0;
   let birdTimer = null;
+  const played = []; // the last sounds asked for, newest last
 
   // Brown noise: the low roar under the waves and the hiss of a splash.
   function noiseBuffer() {
@@ -87,7 +108,7 @@ export function createAudio({ muted = false } = {}) {
   }
 
   function tone({ f0, f1 = f0, dur, at = 0, vol = 0.2, type = 'square' }) {
-    if (!ctx || !on) return;
+    if (!ctx || !on || vol <= 0) return;
     const t = ctx.currentTime + at;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -101,9 +122,9 @@ export function createAudio({ muted = false } = {}) {
     o.stop(t + dur + 0.02);
   }
 
-  function hiss({ dur, freq, type = 'lowpass', vol = 0.3, sweep = null }) {
-    if (!ctx || !on) return;
-    const t = ctx.currentTime;
+  function hiss({ dur, freq, type = 'lowpass', vol = 0.3, sweep = null, at = 0 }) {
+    if (!ctx || !on || vol <= 0) return;
+    const t = ctx.currentTime + at;
     const src = ctx.createBufferSource();
     src.buffer = noise;
     const f = ctx.createBiquadFilter();
@@ -137,11 +158,85 @@ export function createAudio({ muted = false } = {}) {
       tone({ f0: 1046, dur: 0.9, vol: 0.12, type: 'sine' });
       tone({ f0: 2093, dur: 0.5, vol: 0.04, type: 'sine' });
     },
+    // Steps on other ground.
+    rustle: () => {
+      hiss({ dur: 0.2, freq: 3200, type: 'bandpass', vol: 0.5 });
+      hiss({ dur: 0.1, freq: 5200, type: 'highpass', vol: 0.12, at: 0.05 });
+    },
+    wood: () => {
+      tone({ f0: 190, f1: 120, dur: 0.06, vol: 0.12, type: 'triangle' });
+      hiss({ dur: 0.04, freq: 1200, type: 'bandpass', vol: 0.08 });
+    },
+    sand: () => hiss({ dur: 0.08, freq: 2400, type: 'highpass', vol: 0.09 }),
+    // Passages.
+    creak: () => {
+      tone({ f0: 160, f1: 260, dur: 0.35, vol: 0.05, type: 'sawtooth' });
+      tone({ f0: 240, f1: 200, dur: 0.2, at: 0.3, vol: 0.04, type: 'sawtooth' });
+    },
+    gate: () => {
+      hiss({ dur: 0.6, freq: 160, vol: 0.5 });
+      tone({ f0: 330, f1: 300, dur: 0.25, vol: 0.06, type: 'triangle' });
+      tone({ f0: 660, f1: 640, dur: 0.15, at: 0.45, vol: 0.05, type: 'triangle' });
+    },
+    clank: () => {
+      tone({ f0: 1400, f1: 900, dur: 0.12, vol: 0.06, type: 'square' });
+      tone({ f0: 90, f1: 70, dur: 0.6, at: 0.05, vol: 0.12, type: 'triangle' });
+      tone({ f0: 1300, f1: 800, dur: 0.12, at: 0.55, vol: 0.05, type: 'square' });
+    },
+    flap: () => {
+      for (let i = 0; i < 4; i++) hiss({ dur: 0.12, freq: 420, vol: 0.4, at: i * 0.16 });
+    },
+    thud: () => {
+      tone({ f0: 120, f1: 60, dur: 0.18, vol: 0.2, type: 'sine' });
+      hiss({ dur: 0.12, freq: 250, vol: 0.3 });
+    },
+    // Things you meet.
+    pop: () => {
+      tone({ f0: 300, f1: 1200, dur: 0.08, vol: 0.12, type: 'sine' });
+      for (let i = 0; i < 3; i++) tone({ f0: 1600 + i * 400, dur: 0.12, at: 0.06 + i * 0.05, vol: 0.04, type: 'sine' });
+    },
+    sprout: () => tone({ f0: 600, f1: 1100, dur: 0.12, vol: 0.04, type: 'sine' }),
+    page: () => hiss({ dur: 0.16, freq: 1800, type: 'highpass', vol: 0.18, sweep: 4000 }),
+    sit: () => {
+      hiss({ dur: 0.1, freq: 400, vol: 0.25 });
+      tone({ f0: 210, f1: 180, dur: 0.25, at: 0.08, vol: 0.03, type: 'sawtooth' });
+    },
+    plop: () => {
+      tone({ f0: 300, f1: 900, dur: 0.07, vol: 0.06 * waves, type: 'sine' });
+      hiss({ dur: 0.2, freq: 1200, vol: 0.15 * waves, sweep: 400 });
+    },
+    blip: () => tone({ f0: 660, f1: 990, dur: 0.1, vol: 0.08, type: 'sine' }),
+    // Creature voices.
+    talk: () => {
+      for (let i = 0; i < 3; i++) tone({ f0: 500 + Math.random() * 300, dur: 0.06, at: i * 0.08, vol: 0.06, type: 'triangle' });
+    },
+    hoot: () => {
+      tone({ f0: 420, f1: 380, dur: 0.22, vol: 0.12, type: 'sine' });
+      tone({ f0: 400, f1: 340, dur: 0.32, at: 0.3, vol: 0.12, type: 'sine' });
+    },
+    ribbit: () => {
+      tone({ f0: 160, f1: 220, dur: 0.07, vol: 0.08, type: 'square' });
+      tone({ f0: 180, f1: 260, dur: 0.1, at: 0.1, vol: 0.08, type: 'square' });
+    },
+    squeak: () => {
+      tone({ f0: 1400, f1: 1900, dur: 0.08, vol: 0.05, type: 'sine' });
+      tone({ f0: 1700, f1: 2200, dur: 0.06, at: 0.11, vol: 0.04, type: 'sine' });
+    },
+    sniff: () => {
+      for (let i = 0; i < 3; i++) hiss({ dur: 0.05, freq: 2600, type: 'bandpass', vol: 0.25, at: i * 0.09 });
+      tone({ f0: 900, f1: 1300, dur: 0.06, at: 0.3, vol: 0.04, type: 'sine' });
+    },
   };
 
   return {
     start,
-    play(name) { SOUNDS[name]?.(); },
+    play(name) {
+      played.push(name);
+      if (played.length > 40) played.shift();
+      SOUNDS[name]?.();
+    },
+    names: Object.keys(SOUNDS),
+    played,
     // Called every frame: how loud the waves and the birds should be here.
     ambience({ waves: w, birds: b }) { waves = w; birds = b; },
     setOn(v) {

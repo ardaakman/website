@@ -112,3 +112,17 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 - **Ambience:** the waves are low-filtered noise that swells every 5–7 s. They are full on the island. In the hub they grow from silent in the garden to full at the jetty (`waveLevel`, unit tested). Birds chirp now and then in the garden rooms, quieter near the water.
 - **Effects:** footsteps, jump, landing, strike, critter hit, a splash with bubbles, a chime (link signs, reading the note again), a whoosh through passages, and a bell for the boat and for opening the chest.
 - **Button:** "sound on / sound off" beside "simple mode", remembered in `localStorage.sound`. On by default.
+
+## Round 9 (2026-12-17): a sound for everything you touch
+
+- **Steps match the ground** (`stepSound`, unit tested): leaves in the bush, wood on the jetty and the boats, sand on the island, grass elsewhere. Stepping into the bush gives a leafy rustle.
+- **Each passage has its own sound, going in and coming out** (`passageSound`, unit tested): the door creaks, the gate rumbles, the lift clanks, the moth flaps, the boat rings its bell. The lift and the boat land with a thud.
+- **Things you meet:** a stone sign hums as it lights; a panel opens with a page turn (also a blog stele); the bench and the hammock creak as you sit; the chest lid creaks before the bell; a popped bug pops and a new one sprouts; a fish plops back into the pond, as loud as the waves are there; turning sound back on gives a blip.
+- The audio keeps its last 40 sound names in `played`, so browser tests can check what played.
+- **The bush** rustles on the way in, every 0.16 s while you push through (also mid-jump), and on the way out. It no longer shows the island flag.
+
+## Round 10 (2026-12-18): creatures instead of signs, blog pages in the game's colours, the gate
+
+- **Creatures, not signs** (Arda's pick: "creatures to talk to"). In the about, blog and socials rooms, each thing to read is a small creature: owl, frog, snail or hedgehog (`CREATURES` in `rooms.js`), never two of a kind side by side. They turn to face you, blink, hop when you press ↑, and answer in their own voice (`voiceFor`: hoot, ribbit, squeak, sniff). In the socials room each one holds its link's mark in a speech bubble. The thing kinds keep their names (stone, stele, linksign) for what they do. The sign tablet sprite and the link signpost are gone.
+- **Blog pages in fun mode** (Arda's pick: "game skin on the page"). The same pages and addresses; a head script picks fun or simple with the game's own `initialMode`, so a page matches the home page. In fun mode `/game/blog-fun.css` gives the night garden: a pinned leafy canopy, fireflies, light beams, and the page in a frame like the game's panels. A bar on top has "↑ ride the lift back" (to `/#/blog`) and "simple mode". The plain page has a small "fun mode" button.
+- **Projects gate:** the bars and the light inside start at the arch's own curve (`gateOpeningTop`, unit tested), so they no longer cover the stone frame.

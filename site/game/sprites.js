@@ -115,44 +115,33 @@ const slash = [
   arcFrame(0.4, 1.5, 10, 13),
 ];
 
-// ---------- signpost (22 x 28), used for the tablet, stones and steles ----------
-// A wooden board on two posts with a leafy vine and a flower on top. The two frames
-// rustle the leaves and turn the flower.
-function signFrame(f) {
-  const rows = [];
-  for (let y = 0; y < 28; y++) {
-    let row = '';
-    for (let x = 0; x < 22; x++) {
-      let c = '.';
-      const board = y >= 4 && y <= 17 && x >= 1 && x <= 20;
-      const post = y > 17 && (x === 4 || x === 5 || x === 16 || x === 17);
-      if (board) {
-        const edge = y === 4 || y === 17 || x === 1 || x === 20;
-        const paper = y >= 6 && y <= 15 && x >= 4 && x <= 17;
-        const line = paper && [8, 10, 12, 14].includes(y) && x >= 6 && x <= (y === 14 ? 12 : 15);
-        c = edge ? 'O' : line ? 'O' : paper ? 'q' : (x + y) % 4 === 0 ? 'p' : 'o';
-      } else if (post) {
-        c = x === 4 || x === 16 ? 'o' : 'O';
-      }
-      // Grass at the foot of the posts.
-      if (y >= 26 && [2, 3, 6, 7, 14, 15, 18, 19].includes(x) && (y === 27 || (x + f) % 2 === 0)) c = y === 27 ? 'V' : 'v';
-      row += c;
-    }
-    rows.push(row);
-  }
-  // Vine along the top edge, with a flower.
-  const vine = f ? ['..vV.VvV..vVv.Vv.vV...', '.VvvVvVvvVVvvVvvVvvV..', '..V..v...V....v..V....', '.........v.......V....']
-    : ['...vVv.Vv.vVv..VvV.v..', '.VvvVvVvvVVvvVvvVvvV..', '...V...v...V...v...V..', '......V......v........'];
-  for (let y = 0; y < 4; y++) {
-    rows[y + 2] = [...rows[y + 2]].map((ch, x) => (vine[y][x] !== '.' ? vine[y][x] : ch)).join('');
-  }
-  const flower = f ? ['..f..', '.fnf.', '..f..'] : ['.f.f.', '..n..', '.f.f.'];
-  for (let y = 0; y < 3; y++) {
-    rows[y] = [...rows[y]].map((ch, x) => (x >= 15 && x < 20 && flower[y][x - 15] !== '.' ? flower[y][x - 15] : ch)).join('');
-  }
-  return rows;
-}
-const tablet = [signFrame(0), signFrame(1)];
+// ---------- creatures you talk to ----------
+// Small and round, facing right like the traveller; the game turns them toward you. Frame 1 is a
+// blink (or, for the snail, its eye stalks swaying).
+const owl = [
+  ['..k......k..', '..kk....kk..', '..kMMMMMMk..', '.kMMMMMMMMk.', '.kMnnMMnnMk.', '.kMnkMMnkMk.', '.kMMMiiMMMk.',
+    '.kNMMiMMMNk.', 'kMNqqNNqqNMk', 'kMqNqqqqNqMk', 'kMNqqNNqqNMk', '.kMqqqqqqMk.', '..kMMMMMMk..', '...kIk.kIk..'],
+  ['..k......k..', '..kk....kk..', '..kMMMMMMk..', '.kMMMMMMMMk.', '.kMMMMMMMMk.', '.kMkkMMkkMk.', '.kMMMiiMMMk.',
+    '.kNMMiMMMNk.', 'kMNqqNNqqNMk', 'kMqNqqqqNqMk', 'kMNqqNNqqNMk', '.kMqqqqqqMk.', '..kMMMMMMk..', '...kIk.kIk..'],
+];
+const frog = [
+  ['..kkk....kkk..', '.kGGkk..kGGkk.', 'kvvvvvkkvvvvvk', 'kvvvvvvvvvvvvk', 'kfvvkkkkkkvvfk',
+    'kVvvvvvvvvvvVk', 'kVVvvvvvvvvVVk', '.kVVVVVVVVVVk.', 'kVVkVVVVVVkVVk', 'kkk.kkkkkk.kkk'],
+  ['..kkk....kkk..', '.kkkkk..kkkkk.', 'kvvvvvkkvvvvvk', 'kvvvvvvvvvvvvk', 'kfvvkkkkkkvvfk',
+    'kVvvvvvvvvvvVk', 'kVVvvvvvvvvVVk', '.kVVVVVVVVVVk.', 'kVVkVVVVVVkVVk', 'kkk.kkkkkk.kkk'],
+];
+const snail = [
+  ['..........k.k.', '..kkkk....k.k.', '.kpoooOk..kqk.', 'kpokkoOOk.kqqk', 'kokpokoOkkqqqk',
+    'koppppOkqqqqk.', '.kOOOOkqqqqqqk', 'kqqqqqqqqqqqk.', '.kkkkkkkkkkk..'],
+  ['.........k..k.', '..kkkk....k.k.', '.kpoooOk..kqk.', 'kpokkoOOk.kqqk', 'kokpokoOkkqqqk',
+    'koppppOkqqqqk.', '.kOOOOkqqqqqqk', 'kqqqqqqqqqqqk.', '.kkkkkkkkkkk..'],
+];
+const hedgehog = [
+  ['...kQkQkQk....', '..kQMQMQMQMk..', '.kQMQMQMQMQMk.', 'kQMQMQMQMQMNSk', 'kMQMQMQMQNSkSk',
+    'kQMQMQMQMNSSfk', '.kNNNNNNNNSSk.', '..kSk..kSk....'],
+  ['...kQkQkQk....', '..kQMQMQMQMk..', '.kQMQMQMQMQMk.', 'kQMQMQMQMQMNSk', 'kMQMQMQMQNSzSk',
+    'kQMQMQMQMNSSfk', '.kNNNNNNNNSSk.', '..kSk..kSk....'],
+];
 
 // ---------- bench (30 x 10) ----------
 const bench = [
@@ -243,7 +232,7 @@ const crab = [
 ];
 const crabFrames = [...crab, flash(crab[0])];
 
-// ---------- link glyphs (7 x 7), on the socials signposts ----------
+// ---------- link glyphs (7 x 7), in the socials creatures' speech bubbles ----------
 const glyphs = {
   github: ['..GGG..', '.GGGGG.', 'GG.G.GG', 'GGGGGGG', 'GGGGGGG', '.G.G.G.', '..G.G..'],
   linkedin: ['GGGGGGG', 'G.GGGGG', 'GGGGGGG', 'G.G..GG', 'G.G.G.G', 'G.G.G.G', 'GGGGGGG'],
@@ -267,7 +256,10 @@ export const SPRITES = {
   moth: { frames: moth, anims: { flap: { from: 0, to: 3, loop: true, speed: 12 } } },
   bug: { frames: bugFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
   crab: { frames: crabFrames, anims: { walk: { from: 0, to: 1, loop: true, speed: 6 } } },
-  tablet: { frames: tablet },
+  'creature-owl': { frames: owl },
+  'creature-frog': { frames: frog },
+  'creature-snail': { frames: snail },
+  'creature-hedgehog': { frames: hedgehog },
   bench: { frames: [bench] },
   lantern: { frames: lantern },
   'glyph-github': { frames: [glyphs.github] },

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { parseRoute, roomLayout, hashFor, groundSegments, SOCIALS_EDGE } from '../site/game/rooms.js';
+import { parseRoute, roomLayout, hashFor, groundSegments, SOCIALS_EDGE, CREATURES } from '../site/game/rooms.js';
 import { THINGS } from '../site/game/world.js';
 import { content } from '../site/game/content.js';
 
@@ -36,7 +36,7 @@ test('every room has one way out, the same kind as the hub entrance that leads i
   }
 });
 
-test('the socials room holds a signpost per link, standing on the walkway, and the bench', () => {
+test('the socials room holds a creature per link, standing on the walkway, and the bench', () => {
   const l = roomLayout('socials', content.links);
   const signs = l.things.filter((t) => t.kind === 'linksign');
   assert.deepEqual(signs.map((t) => t.link), ['github', 'linkedin', 'twitter']);
@@ -63,6 +63,8 @@ test('build-blog writes posts.json with one entry per post', () => {
   // Build in a temp copy so the real site/blog and content/blog are never touched.
   const dir = mkdtempSync(join(tmpdir(), 'blog-'));
   copyFileSync('build-blog.js', join(dir, 'build-blog.js'));
+  mkdirSync(join(dir, 'site', 'game'), { recursive: true });
+  copyFileSync('site/game/mode.js', join(dir, 'site', 'game', 'mode.js')); // the builder shares the mode choice
   mkdirSync(join(dir, 'content', 'blog', 'notes'), { recursive: true });
   writeFileSync(join(dir, 'content', 'blog', 'a.md'), '---\ntitle: A\n---\nhi\n');
   writeFileSync(join(dir, 'content', 'blog', 'notes', 'b.md'), '---\ntitle: B\ndate: 2026-12-01\n---\nhi\n');
@@ -145,4 +147,16 @@ test('the bush stands before the jetty, across the edge where the view pans', as
   assert.ok(bush.x + bush.w <= POND.jettyStart, 'the bush is before the jetty');
   assert.ok(bush.x < SCREEN_SWITCH.right && SCREEN_SWITCH.right < bush.x + bush.w, 'you are in the bush when the view pans');
   assert.ok(bush.x + bush.w > 320, 'it runs off the first screen');
+});
+
+test('the things you talk to are small creatures, never two of a kind side by side', () => {
+  const rooms = [['about', [{}, {}, {}, {}, {}]], ['blog', [{}, {}, {}]], ['socials', content.links]];
+  for (const [room, items] of rooms) {
+    const talkers = roomLayout(room, items).things.filter((t) => ['stone', 'stele', 'linksign'].includes(t.kind));
+    assert.equal(talkers.length, items.length, room);
+    for (const [i, t] of talkers.entries()) {
+      assert.ok(CREATURES.includes(t.creature), `${room} ${i}: ${t.creature}`);
+      if (i) assert.notEqual(t.creature, talkers[i - 1].creature, `${room} ${i}`);
+    }
+  }
 });

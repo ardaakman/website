@@ -82,9 +82,9 @@ async function boot() {
   const { makeCritter, stepCritter, hitCritter, CRITTER } = critterLib;
   const { parseRoute, hashFor, roomLayout, groundSegments, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
-  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawLinkSign, WATER_LINE } = secrets;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawChest, drawBush, drawBubble, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
-  const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING } = scenery;
+  const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING, gateOpeningTop } = scenery;
 
   const canvas = document.getElementById('game');
   const fade = document.getElementById('fade');
@@ -104,6 +104,7 @@ async function boot() {
   soundBtn.addEventListener('click', () => {
     sound.start();
     sound.setOn(!sound.on);
+    if (sound.on) sound.play('blip');
     store('sound', sound.on ? 'on' : 'off');
     showSound();
     canvas.focus();
@@ -150,7 +151,7 @@ async function boot() {
   // People who ask for less motion get no screen shake.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shake = (n) => { if (!calm) k.shake(n); };
-  // Set once the island's chest is opened; the bush by the pond then shows a little flag.
+  // Set once the island's chest is opened; the chest then stays open.
   const found = () => { try { return localStorage.getItem('found-island') === '1'; } catch { return false; } };
   let prevRoom = null;
   let posts = [];
@@ -239,7 +240,7 @@ async function boot() {
     if (pond) {
       addWater(k, { x0: POND.jettyStart, x1: width + 10, seed: room });
       addJetty(k, { x0: POND.jettyStart, x1: POND.jettyEnd });
-      addFish(k, { x0: POND.jettyEnd + 4, x1: POND.boatX + 4 });
+      addFish(k, { x0: POND.jettyEnd + 4, x1: POND.boatX + 4, onPlop: () => sound.play('plop') });
     }
     addAtmosphere(k, { width, seed: room, petals: !island });
 
@@ -274,21 +275,22 @@ async function boot() {
     const objs = {};
     for (const t of things) {
       const cx = t.x + t.w / 2;
-      if (t.kind === 'stone' || t.kind === 'stele') {
-        const glow = { level: 0 };
-        objs[t.id] = { glow };
-        k.add([k.z(-8), {
+      if (t.creature) {
+        // A small creature to talk to. It turns to face you, blinks now and then, and hops when
+        // you talk to it. In the socials room it holds up its link's mark in a speech bubble.
+        const o = { hop: 0 };
+        objs[t.id] = o;
+        const sprite = `creature-${t.creature}`;
+        const seed = t.x * 0.37;
+        k.add([k.z(-6), {
           draw() {
-            const pulse = 0.5 + 0.5 * Math.sin(k.time() * 2 + t.x);
-            k.drawCircle({ pos: k.vec2(cx, t.y + 9), radius: 16 + glow.level * 6, color: col('#ffe9a8'), opacity: 0.05 + 0.04 * pulse + glow.level * 0.12 });
+            const blink = (k.time() + seed) % 3.4 < 0.16 ? 1 : 0;
+            const bob = Math.round(Math.sin(k.time() * 2.4 + seed));
+            const y = GROUND_Y - Math.round(Math.sin(o.hop * Math.PI) * 6) + (o.hop ? 0 : Math.min(0, bob));
+            k.drawSprite({ sprite, frame: blink, pos: k.vec2(cx, y), anchor: 'bot', flipX: player.pos.x < cx });
+            if (t.link) drawBubble(k, t.link, k.vec2(cx, y - k.getSprite(sprite).data.height - 3 + bob));
           },
         }]);
-        const s = k.add([k.sprite('tablet', { frame: 0 }), k.pos(cx, GROUND_Y), k.anchor('bot'), k.z(-6)]);
-        k.loop(0.9, () => { s.frame = s.frame ? 0 : 1; });
-      } else if (t.kind === 'linksign') {
-        const o = { nod: 0 };
-        objs[t.id] = o;
-        k.add([k.z(-6), { draw() { drawLinkSign(k, t, o.nod); } }]);
       } else if (t.kind === 'bush') {
         // Back leaves behind the traveller, front leaves over them.
         const o = { rustle: 0 };
@@ -297,12 +299,6 @@ async function boot() {
           update() { o.rustle = Math.max(0, o.rustle - k.dt() * 2); },
           draw() {
             drawBush(k, t, { rustle: o.rustle, seed: room });
-            if (found()) {
-              // A souvenir from the island: the boat's little red flag, stuck in the bush.
-              const fx = t.x + 12;
-              k.drawRect({ pos: k.vec2(fx, t.y - 6), width: 1, height: 10, color: col('#6e4527') });
-              k.drawRect({ pos: k.vec2(fx + 1, t.y - 6 + Math.round(Math.sin(k.time() * 6))), width: 5, height: 3, color: col('#d9493a') });
-            }
           },
         }]);
         k.add([k.z(11), { draw() { drawBush(k, t, { rustle: o.rustle, front: true, seed: room + 'front' }); } }]);
@@ -325,12 +321,18 @@ async function boot() {
         k.add([k.sprite('arch'), k.pos(t.x, t.y), k.z(-7)]);
         k.add([k.z(-6), {
           draw() {
-            // Warm light inside the opening, and bars that rise as the gate opens.
-            k.drawRect({ pos: k.vec2(t.x + 6, t.y + 6), width: 18, height: t.h - 6, color: col('#fff3b0'), opacity: 0.06 + g.open * 0.18 });
-            const barH = (t.h - 6) * (1 - g.open * 0.85);
-            for (let bx = t.x + 7; bx < t.x + 24; bx += 4) {
-              k.drawRect({ pos: k.vec2(bx, t.y + 6), width: 1, height: barH, color: col('#a8703f') });
-              k.drawRect({ pos: k.vec2(bx - 1, t.y + 5 + barH), width: 3, height: 1, color: col('#6e4527') });
+            // Warm light inside the opening, and bars that rise as the gate opens. Each column
+            // starts at the opening's own top, so nothing covers the curved stone.
+            const bottom = t.y + t.h - 1;
+            for (let x = 5; x <= 24; x++) {
+              const top = t.y + gateOpeningTop(x);
+              k.drawRect({ pos: k.vec2(t.x + x, top), width: 1, height: bottom - top, color: col('#fff3b0'), opacity: 0.06 + g.open * 0.18 });
+            }
+            for (let x = 7; x <= 23; x += 4) {
+              const top = t.y + gateOpeningTop(x);
+              const barH = Math.round((bottom - top) * (1 - g.open * 0.85));
+              k.drawRect({ pos: k.vec2(t.x + x, top), width: 1, height: barH, color: col('#a8703f') });
+              k.drawRect({ pos: k.vec2(t.x + x - 1, top + barH - 1), width: 3, height: 1, color: col('#6e4527') });
             }
           },
         }]);
@@ -479,7 +481,7 @@ async function boot() {
         for (const c of critters) {
           const wasDead = c.dead;
           stepCritter(c, k.dt());
-          if (wasDead && !c.dead) puff(k.vec2(c.x, GROUND_Y - 3), 6, { c: '#7fd16a', up: 10 });
+          if (wasDead && !c.dead) { puff(k.vec2(c.x, GROUND_Y - 3), 6, { c: '#7fd16a', up: 10 }); sound.play('sprout'); }
         }
       },
       draw() {
@@ -515,6 +517,7 @@ async function boot() {
     const cam = { x: W / 2, f: W / 2, ahead: 0 };
     followCamera(cam, { x: spawn.x, facing: 1, width, dt: 10, screens: room === 'hub' }); // start where the traveller is
     let stepT = 0;
+    let bushT = 0; // time since the last rustle while pushing through the bush
     let facing = 1;
     let strikeT = 0;
     let strikeCooldown = 0;
@@ -610,6 +613,7 @@ async function boot() {
     }
 
     async function arrive(t) {
+      sound.play(audioLib.passageSound(t.kind));
       const o = objs[t.id];
       const cx = t.x + t.w / 2;
       let p;
@@ -628,6 +632,7 @@ async function boot() {
         p.z = 10;
         await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
         shake(1);
+        sound.play('thud');
       } else if (t.kind === 'moth') {
         // The moth brings you: down from the canopy in the hub, up from below in the socials room.
         const m = o;
@@ -657,6 +662,7 @@ async function boot() {
         const ride = p.onUpdate(() => { p.pos = k.vec2(o.x + t.w / 2, t.y + o.bob); });
         await tween(o.x, t.x, 1.4, (v) => { o.x = v; }, k.easings.easeOutQuad);
         shake(1);
+        sound.play('thud');
         k.tween(1, 0, 0.6, (v) => { o.sail = v; });
         ride.cancel();
         const shore = inPond ? POND.jettyEnd - 14 : ISLAND.shoreX + 14;
@@ -677,7 +683,7 @@ async function boot() {
 
     async function leave(t) {
       state.transitioning = true;
-      sound.play(t.kind === 'boat' ? 'bell' : 'whoosh');
+      sound.play(audioLib.passageSound(t.kind));
       G.moving = true;
       const o = objs[t.id];
       const cx = t.x + t.w / 2;
@@ -768,7 +774,8 @@ async function boot() {
       return '';
     };
     const hintTop = (t) => {
-      if (t.kind === 'linksign') return t.y - 6;
+      if (t.kind === 'linksign') return GROUND_Y - 31; // over the speech bubble
+      if (t.creature) return GROUND_Y - 18; // just over the creature's head
       if (t.kind === 'engraving') return t.y - 12;
       if (t.kind === 'lift') return GROUND_Y - 24;
       if (t.kind === 'moth') return GROUND_Y - 42;
@@ -781,6 +788,7 @@ async function boot() {
 
     function show(opts) {
       state.panelOpen = true;
+      sound.play('page');
       openPanel({ ...opts, onClose: () => { state.panelOpen = false; canvas.focus(); } });
     }
 
@@ -800,9 +808,8 @@ async function boot() {
         leave(t);
       } else if (action === 'read') {
         if (!player.isGrounded()) return;
-        k.tween(0, 1, 0.3, (v) => { o.glow.level = v; });
+        talk(t, o);
         show({ title: ABOUT_TITLES[t.index] ?? '', html: `<p>${t.item}</p>` });
-        k.wait(0.6, () => k.tween(1, 0, 0.6, (v) => { o.glow.level = v; }));
       } else if (action === 'hello') {
         if (!player.isGrounded()) return;
         sitting = true;
@@ -810,6 +817,7 @@ async function boot() {
         player.vel = k.vec2(0, 0);
         player.pos = k.vec2(t.x + t.w / 2, t.y + 4);
         player.play('sit');
+        sound.play('sit');
         ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8));
         k.wait(0.25, () => ring(k.vec2(t.x + t.w / 2, GROUND_Y - 8), '#ff8fb8'));
         show({
@@ -837,6 +845,7 @@ async function boot() {
           html: `<p>${content.secret.text}</p><p class="links"><a href="${content.secret.url}" target="_blank" rel="noopener">${content.secret.label} ↗</a></p>`,
         });
         if (!first) { note(); return; }
+        sound.play('creak');
         state.transitioning = true;
         // Step to the chest's left side, so the lid and the confetti are not hidden behind you.
         player.pos = k.vec2(t.x - 8, player.pos.y);
@@ -856,6 +865,8 @@ async function boot() {
           note();
         });
       } else if (action === 'post') {
+        talk(t, o);
+        sound.play('page');
         state.transitioning = true;
         setFade(true).then(() => { if (live()) location.href = t.item.url; });
       }
@@ -885,6 +896,7 @@ async function boot() {
         setTimeout(() => { k.debug.timeScale = 1; }, 40);
         if (c.dead) {
           // Pop: a burst of petals and a ring.
+          sound.play('pop');
           puff(at, 10, { c: '#ff8fb8', spread: 40, up: 30, life: 0.7 });
           puff(at, 6, { c: '#4aa3c8', spread: 30, up: 20 });
           ring(at, '#ff8fb8');
@@ -893,10 +905,16 @@ async function boot() {
       }
     }
 
-    // A link sign nods, its mark floats up in a ring of sparkles, and the link opens in a new tab.
+    // A creature hops and speaks in its own voice.
+    function talk(t, o) {
+      sound.play(audioLib.voiceFor(t.creature));
+      k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
+    }
+
+    // A creature in the socials room hops, its mark floats up in a ring of sparkles, and the link opens in a new tab.
     function openLink(t, o) {
-      const center = k.vec2(t.x + t.w / 2, GROUND_Y - 19);
-      k.tween(0, 1, 0.35, (v) => { o.nod = v; }).onEnd(() => { o.nod = 0; });
+      const center = k.vec2(t.x + t.w / 2, GROUND_Y - 24);
+      talk(t, o);
       ring(center);
       puff(center, 8, { c: '#ffe9a8', spread: 26, up: 18 });
       const g = k.add([k.sprite(`glyph-${t.link}`), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
@@ -944,7 +962,7 @@ async function boot() {
       player.flipX = facing < 0;
       // A little dust at each footfall.
       stepT = grounded && Math.abs(vx) > 40 ? stepT + dt : 0;
-      if (stepT > 0.22) { stepT = 0; puff(player.pos.add(-facing * 3, -1), 1, { spread: 6, up: 3 }); sound.play('step'); }
+      if (stepT > 0.22) { stepT = 0; puff(player.pos.add(-facing * 3, -1), 1, { spread: 6, up: 3 }); if (!G.inBush) sound.play(audioLib.stepSound(room, player.pos.x, { pondX: POND.jettyStart, shoreX: ISLAND.shoreX })); }
 
       // Jumping: coyote time, the jump buffer, quicker falls, a float at the top, a top speed.
       if (!player.paused) {
@@ -1004,9 +1022,14 @@ async function boot() {
         if (t.kind !== 'bush' || player.hidden) continue;
         if (player.pos.x < t.x + 4 || player.pos.x > t.x + t.w - 4) continue;
         inBush = true;
-        if (Math.abs(vx) > 10) objs[t.id].rustle = 1;
-        if (!G.inBush) puff(player.pos.add(0, -8), 8, { c: '#7fd16a', spread: 26, up: 20, life: 0.6 });
+        const moving = Math.abs(vx) > 10;
+        if (moving) objs[t.id].rustle = 1;
+        if (!G.inBush) { puff(player.pos.add(0, -8), 8, { c: '#7fd16a', spread: 26, up: 20, life: 0.6 }); sound.play('rustle'); bushT = 0; }
+        // Leaves keep rustling as long as you push through them, on the ground or in a jump.
+        bushT = moving ? bushT + dt : 0;
+        if (bushT > 0.16) { bushT = 0; sound.play('rustle'); }
       }
+      if (G.inBush && !inBush) sound.play('rustle'); // out the other side
       G.inBush = inBush;
 
       // The first-visit tip floats over the traveller's head until it is done.

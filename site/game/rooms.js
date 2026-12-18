@@ -17,6 +17,12 @@ export function hashFor(room) {
 }
 
 const KIND = { about: 'stone', projects: 'shrine', blog: 'stele' };
+
+// The small creatures you talk to in the about, blog and socials rooms. The thing kinds keep their
+// old names (stone, stele, linksign) for what they do; each one is drawn as a creature.
+export const CREATURES = ['owl', 'frog', 'snail', 'hedgehog'];
+const FIRST_CREATURE = { about: 0, blog: 1, socials: 2 };
+const creatureFor = (room, i) => CREATURES[(FIRST_CREATURE[room] + i) % CREATURES.length];
 const SPACING = 72;
 const START_X = 64;
 
@@ -44,7 +50,7 @@ function exitFor(room) {
 }
 
 // width = max(320, 64 + 72 per item). Things stand on the ground, spaced 72 px.
-// The socials room has a signpost per link on the walkway, with the bench beside them.
+// The socials room has a creature per link on the walkway, with the bench beside them.
 export function roomLayout(room, items) {
   const exit = exitFor(room);
   if (room === 'island') {
@@ -56,7 +62,7 @@ export function roomLayout(room, items) {
   }
   if (room === 'socials') {
     const signs = items.map((l, i) => ({
-      id: `sign-${l.id}`, kind: 'linksign', link: l.id, x: 84 + i * 44, y: GROUND_Y - 24, w: 20, h: 24,
+      id: `sign-${l.id}`, kind: 'linksign', link: l.id, creature: creatureFor('socials', i), x: 84 + i * 44, y: GROUND_Y - 24, w: 20, h: 24,
     }));
     return { width: 320, things: [exit, ...signs, { id: 'bench', kind: 'bench', x: 236, y: GROUND_Y - 10, w: 30, h: 10 }] };
   }
@@ -68,6 +74,7 @@ export function roomLayout(room, items) {
   const things = items.map((item, i) => ({
     id: `${room}-${i}`,
     kind: KIND[room],
+    ...(room in FIRST_CREATURE ? { creature: creatureFor(room, i) } : {}),
     x: Math.round(offset + SPACING * i),
     y: GROUND_Y - 30,
     w: 24,

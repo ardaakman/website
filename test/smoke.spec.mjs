@@ -663,3 +663,100 @@ test('the sound button mutes, and the choice is remembered', async ({ page }) =>
   await expect(page.locator('#sound-toggle')).toHaveText('sound off');
   expect(await page.evaluate(() => window.__game.sound.on)).toBe(false);
 });
+
+// What the sound asked for, newest last.
+const played = (page) => page.evaluate(() => [...window.__game.sound.played]);
+const count = (list, name) => list.filter((n) => n === name).length;
+
+test('steps rustle in the bush and knock on the wooden jetty', async ({ page }) => {
+  await gameReady(page);
+  const bush = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'bush'));
+  await walkTo(page, bush.x + bush.w + 8); // in one side and out the other
+  // A rustle stepping in, more while pushing through, and one stepping out.
+  await expect.poll(async () => count(await played(page), 'rustle')).toBeGreaterThanOrEqual(4);
+  await walkTo(page, 445); // on the jetty
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('ArrowLeft');
+  await expect.poll(() => played(page)).toContain('wood');
+});
+
+test('the door creaks going in, and again coming out in the room', async ({ page }) => {
+  await gameReady(page);
+  const door = await thing(page, 'about');
+  await walkTo(page, door.x + door.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => window.__game.room === 'about' && window.__game.ready && window.__game.moving === false);
+  expect(count(await played(page), 'creak')).toBe(2);
+  expect(await played(page)).not.toContain('whoosh');
+});
+
+test('a creature answers in its own voice and its page turns; the bench creaks as you sit', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const stoneX = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').x + 8);
+  await walkTo(page, stoneX);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['hoot', 'page'])); // the first is an owl
+  await page.keyboard.press('Escape');
+  await openRoom(page, 'socials');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const bench = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'bench'));
+  await walkTo(page, bench.x + bench.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => played(page)).toContain('sit');
+});
+
+test('a bug pops with a pop', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const popped = () => page.evaluate(() => window.__game.critters.some((c) => c.dead));
+  for (let i = 0; i < 24 && !(await popped()); i++) {
+    const [px, cx] = await page.evaluate(() => {
+      const g = window.__game;
+      const c = g.critters.filter((b) => !b.dead).sort((a, b) => Math.abs(a.x - g.player.x) - Math.abs(b.x - g.player.x))[0];
+      return [g.player.x, c.x];
+    });
+    const side = cx > px ? -9 : 9;
+    if (Math.abs(cx + side - px) > 3) await walkTo(page, cx + side);
+    await page.keyboard.press(cx > px ? 'ArrowRight' : 'ArrowLeft');
+    await page.keyboard.press('x');
+    await page.waitForTimeout(320);
+  }
+  expect(await popped()).toBe(true);
+  await expect.poll(() => played(page)).toContain('pop');
+});
+
+test('turning the sound back on gives a little blip', async ({ page }) => {
+  await gameReady(page);
+  await page.click('#sound-toggle');
+  await page.click('#sound-toggle');
+  await expect(page.locator('#sound-toggle')).toHaveText('sound on');
+  expect((await played(page)).at(-1)).toBe('blip');
+});
+
+// ---------- blog pages in fun mode ----------
+test('a blog post wears the game skin in fun mode, with the lift back to the blog room', async ({ page }) => {
+  await page.goto('/blog/how-do-models-vote.html');
+  const fun = () => page.evaluate(() => document.documentElement.classList.contains('fun'));
+  expect(await fun()).toBe(true);
+  await expect(page.locator('.fun-back')).toBeVisible();
+  await expect(page.locator('.theme-toggle')).toBeHidden();
+  // Dark garden colours, like the game.
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(bg).not.toBe('rgb(255, 255, 255)');
+  // Simple mode from here: the plain page, and the choice is kept.
+  await page.click('.fun-simple');
+  expect(await fun()).toBe(false);
+  await expect(page.locator('.fun-back')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('mode'))).toBe('simple');
+  await page.reload();
+  expect(await fun()).toBe(false);
+});
+
+test('the lift back from a post comes out in the blog room', async ({ page }) => {
+  await page.goto('/blog/how-do-models-vote.html');
+  await page.click('.fun-back');
+  await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog');
+});
