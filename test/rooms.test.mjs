@@ -68,10 +68,10 @@ test('build-blog writes posts.json with one entry per post', () => {
   copyFileSync('site/game/mode.js', join(dir, 'site', 'game', 'mode.js')); // the builder shares the mode choice
   mkdirSync(join(dir, 'content', 'blog', 'notes'), { recursive: true });
   writeFileSync(join(dir, 'content', 'blog', 'a.md'), '---\ntitle: A\n---\nhi\n');
-  writeFileSync(join(dir, 'content', 'blog', 'notes', 'b.md'), '---\ntitle: B\ndate: 2026-12-01\n---\nhi\n');
+  writeFileSync(join(dir, 'content', 'blog', 'notes', 'b.md'), '---\ntitle: B\ndate: 2026-12-01\nblurb: A teaser.\n---\nhi\n');
   execFileSync('node', [join(dir, 'build-blog.js')]);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'site', 'blog', 'posts.json'), 'utf8')), [
-    { title: 'B', date: '2026-12-01', url: '/blog/notes/b.html' },
+    { title: 'B', date: '2026-12-01', url: '/blog/notes/b.html', blurb: 'A teaser.' },
     { title: 'A', date: '', url: '/blog/a.html' },
   ]);
 });

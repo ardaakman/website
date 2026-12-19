@@ -60,17 +60,25 @@ function renderChoices() {
     b.className = `choice${i === chat.sel ? ' sel' : ''}${chat.picked.includes(i) ? ' asked' : ''}`;
     b.innerHTML = `<span class="num">${i + 1}</span>${ch.label}`;
     b.addEventListener('click', (e) => { e.stopPropagation(); choose(i); });
-    b.addEventListener('mouseenter', () => { chat.sel = i; renderChoices(); });
+    b.addEventListener('mouseenter', () => { chat.sel = i; showSel(); });
     li.append(b);
     list.append(li);
   });
 }
 
+// A reply shows in the box; a goodbye closes it; an act (open the post, follow the link) is
+// left to the game, which closes the box itself.
+// Moves the highlight without rebuilding the buttons, so a click on one always lands.
+function showSel() {
+  panel().querySelectorAll('#panel-choices .choice').forEach((b, i) => b.classList.toggle('sel', i === chat.sel));
+}
+
 function choose(i) {
   const ch = pickChoice(chat, i);
-  setBody(ch.reply);
-  renderChoices();
-  onChoiceCb?.(ch, i);
+  const cb = onChoiceCb;
+  if (ch.close) { closePanel(); return; }
+  if (ch.reply) { setBody(ch.reply); renderChoices(); }
+  cb?.(ch, i);
 }
 
 export function closePanel() {
@@ -101,7 +109,7 @@ export function wirePanel() {
     else if (n >= 1 && n <= chat.choices.length) { choose(n - 1); return; }
     else return;
     e.preventDefault();
-    renderChoices();
+    showSel();
   });
   p.addEventListener('click', (e) => {
     if (e.target === p) closePanel();

@@ -196,16 +196,21 @@ test('with many posts the blog room scrolls, and up at a post sign opens the pos
   const last = await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'stele').at(-1));
   expect(last.x).toBeGreaterThan(320);
   await walkToThing(page, last.id);
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp'); // the holder starts a chat
+  await expect(page.locator('#panel-choices .choice')).toHaveCount(3);
+  await page.keyboard.press('Enter'); // the first choice reads the post
   await page.waitForURL('**/blog/p11.html');
 });
 
-test('the about room: the first sign holds the bio; esc closes it and stays in the room', async ({ page }) => {
+test('the about room: the first person tells the bio when asked; esc closes it and stays in the room', async ({ page }) => {
   await openRoom(page, 'about');
   await page.waitForFunction(() => window.__game.moving === false);
   await walkToThing(page, await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stone').id));
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#panel-body .scene')).toContainText('gardener');
+  await expect(page.locator('#panel')).not.toContainText('I build backend systems');
+  await page.keyboard.press('Enter');
   await expect(page.locator('#panel')).toContainText('I build backend systems');
   // While the panel is open the character stays put.
   const x = await page.evaluate(() => window.__game.player.x);
@@ -230,7 +235,7 @@ test('walking off the left end of a room does not leave it', async ({ page }) =>
   expect(await page.evaluate(() => window.__game.room)).toBe('projects');
 });
 
-test('the hub has no link signs; in the socials room ↑ at a signpost opens its link once', async ({ page, context }) => {
+test('the hub has no link signs; in the socials room an animal chats, and "take me" opens its link once', async ({ page, context }) => {
   await gameReady(page);
   expect(await page.evaluate(() => window.__game.things.some((t) => t.link))).toBe(false);
   await openRoom(page, 'socials');
@@ -242,8 +247,13 @@ test('the hub has no link signs; in the socials room ↑ at a signpost opens its
   const popups = [];
   context.on('page', (p) => popups.push(p));
   await page.keyboard.press('ArrowUp');
-  await page.waitForTimeout(350);
-  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel-choices .choice').first()).toContainText('take me to his github');
+  expect(popups.length).toBe(0); // a chat first, no tab yet
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#panel')).toBeHidden();
+  await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowUp'); // straight back: the link is not opened twice
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(800);
   expect(popups.length).toBe(1);
   await popups[0].waitForLoadState('commit').catch(() => {});
@@ -759,6 +769,8 @@ async function readFirstPost(page) {
   const stele = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stele'));
   await walkToThing(page, stele.id);
   await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel-choices')).toBeVisible(); // the chat opens on the game's next frame
+  await page.keyboard.press('Enter');
   await page.waitForURL(/\/blog\/.+\.html$/);
   return stele;
 }
@@ -823,7 +835,7 @@ test('the wolf chats: choices in the box, up and down to pick, a woof for hello 
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   const choices = page.locator('#panel-choices .choice');
-  await expect(choices).toHaveCount(2);
+  await expect(choices).toHaveCount(3);
   await expect(choices.nth(0)).toContainText('how you doing, leah?');
   await page.keyboard.press('Enter');
   await expect(page.locator('#panel-body')).toContainText('Woof!');
@@ -844,4 +856,59 @@ test('a box with one answer has no choices', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   await expect(page.locator('#panel-choices')).toBeHidden();
+});
+
+test('the veiled figure in the blog room offers secrets: ask what kind, then read, or walk away', async ({ page }) => {
+  await openRoom(page, 'blog');
+  await roomReady(page, 'blog');
+  const holder = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stele'));
+  expect(holder.person).toBe('scholar');
+  await walkToThing(page, holder.id);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel-body')).toContainText('veiled figure');
+  await expect(page.locator('#panel-body')).toContainText('great secrets about how the world works');
+  const choices = page.locator('#panel-choices .choice');
+  await expect(choices).toHaveCount(3);
+  await page.keyboard.press('2'); // what kind of secrets?
+  await expect(page.locator('#panel-body')).toContainText('ballots');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__game.sound.played.filter((s) => s === 'talk').length)).toBeGreaterThanOrEqual(2);
+  await page.keyboard.press('3'); // i'd rather stay ignorant
+  await expect(page.locator('#panel')).toBeHidden();
+  expect(await page.evaluate(() => location.hash)).toBe('#/blog');
+  await page.keyboard.press('ArrowUp');
+  await page.locator('#panel-choices .choice').first().click(); // tell me your secrets
+  await page.waitForURL(/\/blog\/how-do-models-vote\.html$/);
+});
+
+test('every character in every room opens a chat with a scene, a line and a goodbye', async ({ page }) => {
+  for (const room of ['about', 'blog', 'socials']) {
+    await openRoom(page, room);
+    await roomReady(page, room);
+    const ids = await page.evaluate(() => window.__game.things.filter((t) => t.person || t.creature || t.kind === 'wolf').map((t) => t.id));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      await walkToThing(page, id);
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('#panel-body .scene'), `${room}/${id}`).toBeVisible();
+      await expect(page.locator('#panel-body .say'), `${room}/${id}`).toBeVisible();
+      const n = await page.locator('#panel-choices .choice').count();
+      expect(n, `${room}/${id}`).toBeGreaterThanOrEqual(2);
+      await page.keyboard.press(String(n)); // the last choice says goodbye
+      await expect(page.locator('#panel'), `${room}/${id}`).toBeHidden();
+    }
+  }
+});
+
+test('a choice can be clicked with the mouse, after hovering over the others', async ({ page }) => {
+  await openRoom(page, 'blog');
+  await roomReady(page, 'blog');
+  await walkToThing(page, 'wolf');
+  await page.keyboard.press('ArrowUp');
+  const choices = page.locator('#panel-choices .choice');
+  await choices.nth(0).hover();
+  await choices.nth(1).hover();
+  await expect(choices.nth(1)).toHaveClass(/sel/);
+  await choices.nth(1).click();
+  await expect(page.locator('#panel-body')).toContainText('Woof woof!');
 });

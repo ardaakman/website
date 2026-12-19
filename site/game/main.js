@@ -1,8 +1,8 @@
 // Game homepage: boot, routing between rooms, the player, and every interaction.
 import { initialMode } from './mode.js';
 
-// Loading screen: the bar moves one step per part loaded (11 modules, the blog list, the sprites).
-const LOAD_STEPS = 14;
+// Loading screen: the bar moves one step per part loaded (13 modules, the blog list, the sprites).
+const LOAD_STEPS = 15;
 const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
 const LOAD_GIVE_UP_MS = 15000;
 const POSTS_TIMEOUT_MS = 4000;
@@ -52,7 +52,7 @@ if (mode === 'simple') {
 }
 
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib, villagers] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib, villagers, { chatFor }] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -66,6 +66,7 @@ async function boot() {
     import('./secrets.js'),
     import('./audio.js'),
     import('./villagers.js'),
+    import('./chats.js'),
   ].map((p) => p.then(loadStep)));
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
@@ -909,6 +910,13 @@ async function boot() {
       if (sitting && event === 'up') return;
       const t = near();
       const action = t ? triggerFor(t, event) : null;
+      // Every character (people, the socials animals, the wolf) opens a chat instead.
+      const chat = action && t ? chatFor(t, room) : null;
+      if (chat) {
+        if (!player.isGrounded()) return;
+        openChat(t, objs[t.id], chat);
+        return;
+      }
       // Many people press up to jump. When up opens nothing, it jumps.
       if (!action) {
         if (event === 'up' && !sitting) pressJump(jump);
@@ -947,25 +955,6 @@ async function boot() {
           title: p.name,
           html: `<p>${p.blurb}</p><p class="links"><a href="${p.url}" target="_blank" rel="noopener">visit ↗</a><a href="${p.source}" target="_blank" rel="noopener">source ↗</a></p>`,
         });
-      } else if (action === 'chat') {
-        // A chat: the box lists choices. The wolf barks once for hello and twice when petted.
-        const c = t.chat;
-        const hop = () => k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
-        sound.play('woof');
-        hop();
-        show({
-          title: c.title,
-          html: `<p>${c.intro}</p>`,
-          choices: c.choices,
-          onChoice: (ch) => {
-            sound.play('woof');
-            hop();
-            if (ch.id === 'pet') {
-              k.wait(0.22, () => { sound.play('woof'); hop(); });
-              puff(k.vec2(o.x, GROUND_Y - 14), 6, { c: '#ff8fb8', up: 26, spread: 16, life: 0.8 });
-            }
-          },
-        });
       } else if (action === 'interest') {
         // A current interest: the find bobs up, and its note opens.
         const i = t.item;
@@ -974,12 +963,41 @@ async function boot() {
         const link = i.url ? `<p class="links"><a href="${i.url}"${i.url.startsWith('/') ? '' : ' target="_blank" rel="noopener"'}>${i.label} ↗</a></p>` : '';
         show({ title: i.name, html: `<p>${i.text}</p>${link}` });
       } else if (action === 'post') {
-        try { sessionStorage.setItem('return-post', t.item.url); } catch { /* storage blocked */ }
-        talk(t, o);
-        sound.play('page');
-        state.transitioning = true;
-        setFade(true).then(() => { if (live()) location.href = t.item.url; });
+        goToPost(t, o);
       }
+    }
+
+    // A chat with a character: they speak (and hop) when it opens and at each answer. Choices
+    // that act close the box and do it: read the post, or follow the link.
+    function openChat(t, o, c) {
+      const wolf = t.kind === 'wolf';
+      const speak = () => {
+        sound.play(wolf ? 'woof' : audioLib.voiceFor(t.creature ?? t.person));
+        k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
+      };
+      speak();
+      show({
+        title: c.title,
+        html: c.intro,
+        choices: c.choices,
+        onChoice: (ch) => {
+          if (ch.act === 'post') { closePanel(); goToPost(t, o); return; }
+          if (ch.act === 'link') { closePanel(); if (linkGate(t.link)) openLink(t, o); return; }
+          speak();
+          if (wolf && ch.id === 'pet') {
+            k.wait(0.22, speak);
+            puff(k.vec2(o.x, GROUND_Y - 14), 6, { c: '#ff8fb8', up: 26, spread: 16, life: 0.8 });
+          }
+        },
+      });
+    }
+
+    function goToPost(t, o) {
+      try { sessionStorage.setItem('return-post', t.item.url); } catch { /* storage blocked */ }
+      talk(t, o);
+      sound.play('page');
+      state.transitioning = true;
+      setFade(true).then(() => { if (live()) location.href = t.item.url; });
     }
 
     function strike() {

@@ -4,7 +4,7 @@ import { chatFor } from '../site/game/chats.js';
 import { roomLayout } from '../site/game/rooms.js';
 import { content } from '../site/game/content.js';
 
-const POSTS = [{ title: 'How do models vote?', date: '2026-11-02', url: '/blog/how-do-models-vote.html' }];
+const POSTS = [{ title: 'How do models vote?', date: '2026-11-02', url: '/blog/how-do-models-vote.html', blurb: 'Ballots for machines.' }];
 const people = (room, items) => {
   let n = 0;
   return roomLayout(room, items).things.filter((t) => t.person || t.creature).map((t) => ({ ...t, index: n++ }));
@@ -74,4 +74,29 @@ test('chat text holds no unclosed tags', () => {
       assert.equal(open, shut, html);
     }
   }
+});
+
+test('the blog room\'s first figure is the veiled one, who offers the secrets of how the world works', () => {
+  const [t] = people('blog', POSTS);
+  assert.equal(t.person, 'scholar');
+  const c = chatFor(t, 'blog');
+  assert.match(c.intro, /veiled figure/i);
+  assert.match(c.intro, /secrets/i);
+  assert.match(c.intro, /how the world works/i);
+  assert.match(c.choices.find((ch) => ch.id === 'what').reply, /Ballots for machines\./, 'the post\'s blurb');
+});
+
+test('each chat opens with a little scene, then the character speaks', () => {
+  const all = [
+    ...people('about', content.bio).map((t) => chatFor(t, 'about')),
+    ...people('blog', [...POSTS, { title: 'B', date: '', url: '/b' }, { title: 'C', date: '', url: '/c' }, { title: 'D', date: '', url: '/d' }]).map((t) => chatFor(t, 'blog')),
+    ...people('socials', content.links).map((t) => chatFor(t, 'socials')),
+    content.wolf,
+  ];
+  for (const c of all) {
+    assert.match(c.intro, /<p class="scene">[^<]+<\/p>/, c.title);
+    assert.match(c.intro, /<p class="say">/, c.title);
+  }
+  const scenes = all.map((c) => c.intro.match(/<p class="scene">([^<]+)/)[1]);
+  assert.ok(new Set(scenes).size >= 8, 'the scenes are not all the same');
 });

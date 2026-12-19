@@ -156,3 +156,10 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 
 - The text box can hold a chat (`dialog.js`, `openPanel({ choices, onChoice })`): choices listed under the text; ↑/↓ (or w/s) move, enter or space picks, 1-9 pick straight away, a click picks. A pick shows its reply above the choices, which stay so the rest can be asked. A box with one answer has no choices and opens as before.
 - The wolf (Leah) is a 22x13 sprite with a raised head, upright ears, a long snout and a low bushy tail. Up at her opens a chat: "how you doing, leah?" → Woof!, "pet" → Woof woof! (two barks, hearts). Sound `woof`.
+
+## Round 16 (2026-12-18): every character chats
+
+- Every character opens a chat (`chats.js`): a short scene in italics, a line in their own voice, then choices. The first choice is the main thing (hear the story, read the post, follow the link), a middle one asks about it, and the last says goodbye in the character's own way. The blog room's first holder is the veiled figure: "I hold great secrets about how the world works. Would you like to know them?"
+- Posts may carry a `blurb:` line in their front matter; the blog room's characters say it when asked.
+- Choices are { reply | act | close }. Hovering moves the highlight without rebuilding the list, so clicks land.
+- The wolf is a real-looking but friendly wolf: head up, dark eye, soft coat, tail up.

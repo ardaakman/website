@@ -74,3 +74,18 @@ test('each room has its own kind of bug, and the blog room has a wolf', async ()
   assert.equal(critterSprite('island'), 'crab');
   assert.equal(SPRITES.wolf.frames.length, 2);
 });
+
+test('the wolf looks like a real wolf, but friendly: dark eye, tail up, long legs', () => {
+  for (const f of SPRITES.wolf.frames) {
+    const all = f.join('');
+    assert.ok(!all.includes('Z') && !all.includes('G'), 'no glowing amber eye, no anime shine');
+    assert.ok(all.includes('e'), 'a dark eye');
+    const tailTop = f.findIndex((r) => /[^.]/.test(r.slice(0, 3)));
+    const backTop = f.findIndex((r) => /k{6}/.test(r.slice(4, 12)));
+    assert.ok(tailTop < backTop, 'the tail is held up, above the back');
+    const legRows = f.filter((r, y) => y > backTop && !/[sWl]{4}/.test(r)).length;
+    assert.ok(legRows >= 3, `real wolf legs: ${legRows} rows`);
+    const head = f.findIndex((r) => r.includes('e'));
+    assert.ok(head < backTop, 'the head is held up above the back');
+  }
+});

@@ -22,10 +22,11 @@ export const content = {
   // The wolf in the blog room. Up at her opens a chat; each choice gets its reply.
   wolf: {
     title: 'leah',
-    intro: 'A grey wolf trots over and tilts her head at you.',
+    intro: '<p class="scene">A grey wolf trots out of the moonlit grass, tail up, and tilts her head at you.</p><p class="say">“Wuff?”</p>',
     choices: [
-      { id: 'hi', label: 'how you doing, leah?', reply: '<p class="say">Woof!</p><p>Her tail sweeps the grass. Doing great, it seems.</p>' },
-      { id: 'pet', label: 'pet', reply: '<p class="say">Woof woof!</p><p>She leans into your hand and closes her eyes.</p>' },
+      { id: 'hi', label: 'how you doing, leah?', reply: '<p class="say">Woof!</p><p class="scene">Her tail sweeps the grass. Doing great, by the look of it.</p>' },
+      { id: 'pet', label: 'pet', reply: '<p class="say">Woof woof!</p><p class="scene">She leans into your hand and closes her eyes.</p>' },
+      { id: 'bye', label: 'see you around', close: true },
     ],
   },
   // Current interests, in the burrow under the island. Each is a find dug out of the floor; `icon`
