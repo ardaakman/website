@@ -43,7 +43,7 @@ test('every person in the blog room chats: read the post first, or ask what it i
   }
 });
 
-test('every animal in the socials room chats: follow the link first, or ask what is there', () => {
+test('every animal in the socials room speaks animal and points at a sign: follow the link, or goodbye', () => {
   const things = people('socials', content.links);
   assert.equal(things.length, content.links.length);
   for (const t of things) {
@@ -51,7 +51,11 @@ test('every animal in the socials room chats: follow the link first, or ask what
     shape(c, `socials ${t.creature}`);
     assert.equal(c.choices[0].act, 'link');
     assert.match(c.choices[0].label, new RegExp(t.link));
-    assert.doesNotMatch(c.choices[1].reply, /Come and see/, `${t.link} has its own description`);
+    assert.equal(c.choices.length, 2, `${t.link}: follow the link, or goodbye`);
+    const said = [...c.intro.matchAll(/<p class="say">([^<]*)<\/p>/g)].map((m) => m[1]).join(' ');
+    assert.ok(said, `${t.creature} makes a sound`);
+    assert.doesNotMatch(said, /\b(I|Arda|the|his|my|you|hello)\b/i, `${t.creature} speaks animal, not English`);
+    assert.match(c.intro, new RegExp(`<em>${t.link}</em>: Arda's`), `${t.link}: the sign says what is there`);
   }
 });
 

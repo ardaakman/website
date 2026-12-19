@@ -76,25 +76,39 @@ const BLOG = {
 };
 
 // ---------- the socials room: an animal minds each link ----------
+// The animals speak only animal. `voice` is the sound; `point` is how the animal shows the sign
+// for its link, so the scene text carries the meaning.
 const ANIMAL = {
-  owl: { scene: 'An owl turns its head all the way round to look at you.', voice: 'Hoo.', bye: 'hoo-bye' },
-  frog: { scene: 'A frog blinks at you, very slowly, from the edge of the walkway.', voice: 'Ribbit.', bye: 'hop along' },
-  snail: { scene: 'A snail turns toward you. This takes a while.', voice: 'Hellooo...', bye: 'wait for it to say goodbye (later)' },
-  hedgehog: { scene: 'A hedgehog uncurls and sniffs your boots.', voice: 'Sniff sniff!', bye: 'back away from the prickles' },
+  owl: {
+    scene: 'An owl turns its head all the way round to look at you.',
+    voice: 'Hoo. Hoo-hoo? Hooo!',
+    point: 'It lifts one wing at a sign nailed to the branch.',
+    bye: 'hoo-bye',
+  },
+  frog: {
+    scene: 'A frog blinks at you, very slowly, from the edge of the walkway.',
+    voice: 'Ribbit. Rrrribbit! Croak?',
+    point: 'Its tongue flicks out and taps a sign in the reeds.',
+    bye: 'hop along',
+  },
+  snail: {
+    scene: 'A snail turns toward you. This takes a while.',
+    voice: 'Ssslllp... blup... ssslllp.',
+    point: 'One eyestalk bends, in no hurry, toward a sign beside its trail.',
+    bye: 'leave before it finishes waving',
+  },
+  hedgehog: {
+    scene: 'A hedgehog uncurls and sniffs your boots.',
+    voice: 'Snff snff! Squeak! Snff?',
+    point: 'It noses a small sign out of the leaves and pats it twice.',
+    bye: 'back away from the prickles',
+  },
 };
-const LINK = {
-  github: {
-    line: 'I guard Arda\'s GitHub. Every line of code he pushes, I have seen it. Some twice.',
-    info: 'His code: side projects, experiments, and the very garden you are standing in.',
-  },
-  linkedin: {
-    line: 'I keep Arda\'s LinkedIn. His whole career, neatly tucked into a suit.',
-    info: 'The formal version: where he has worked and what he did there. Very professional. Very ironed.',
-  },
-  twitter: {
-    line: 'I mind Arda\'s Twitter. It is where his thoughts fly free.',
-    info: 'His thoughts, half-thoughts and hot takes. He reads his DMs, too.',
-  },
+// What the sign says for each link.
+const SIGN = {
+  github: "<em>github</em>: Arda's code. Side projects, experiments, and the garden you are standing in.",
+  linkedin: "<em>linkedin</em>: Arda's career, neatly ironed. Where he has worked and what he did there.",
+  twitter: "<em>twitter</em>: Arda's thoughts, half-thoughts and hot takes. He reads his DMs, too.",
 };
 
 // The chat for thing `t` in `room`: { title, intro, choices }, or null if it does not talk.
@@ -123,13 +137,12 @@ export function chatFor(t, room) {
   }
   if (room === 'socials' && t.creature) {
     const a = ANIMAL[t.creature] ?? ANIMAL.owl;
-    const l = LINK[t.link] ?? { line: `I look after Arda's ${t.link}.`, info: 'Come and see!' };
+    const sign = SIGN[t.link] ?? `<em>${t.link}</em>: Arda's ${t.link}.`;
     return {
       title: t.link,
-      intro: scene(a.scene) + say(`${a.voice} ${l.line}`),
+      intro: `${scene(a.scene)}${say(a.voice)}${scene(a.point)}<p class="aside">${sign}</p>`,
       choices: [
         { id: 'go', label: `take me to his ${t.link}`, act: 'link' },
-        { id: 'what', label: "what's over there?", reply: say(l.info) },
         { id: 'bye', label: a.bye, close: true },
       ],
     };
