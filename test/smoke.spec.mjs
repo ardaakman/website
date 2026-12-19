@@ -814,3 +814,34 @@ test('on the island the waves break with a crash of surf', async ({ page }) => {
   await page.keyboard.press('ArrowRight'); // sound starts on the first key
   await expect.poll(() => page.evaluate(() => window.__game.sound.played.includes('surf')), { timeout: 20000 }).toBe(true);
 });
+
+test('the wolf chats: choices in the box, up and down to pick, a woof for hello and two for a pet', async ({ page }) => {
+  await openRoom(page, 'blog');
+  await roomReady(page, 'blog');
+  await walkToThing(page, 'wolf');
+  await expect(page.locator('#hint')).toContainText('say hi');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  const choices = page.locator('#panel-choices .choice');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.nth(0)).toContainText('how you doing, leah?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#panel-body')).toContainText('Woof!');
+  await page.keyboard.press('ArrowDown');
+  await expect(choices.nth(1)).toHaveClass(/sel/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#panel-body')).toContainText('Woof woof!');
+  await expect.poll(() => page.evaluate(() => window.__game.sound.played.filter((s) => s === 'woof').length)).toBeGreaterThanOrEqual(4);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeHidden();
+});
+
+test('a box with one answer has no choices', async ({ page }) => {
+  await openRoom(page, 'burrow');
+  await roomReady(page, 'burrow');
+  const find = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'interest'));
+  await walkTo(page, find.x + find.w / 2);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#panel-choices')).toBeHidden();
+});

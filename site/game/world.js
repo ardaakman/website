@@ -36,6 +36,7 @@ const RULES = {
   linksign: { up: 'link' },
   bench: { up: 'hello' },
   interest: { up: 'interest' },
+  wolf: { up: 'chat' },
   stone: { up: 'read' },
   shrine: { up: 'project' },
   stele: { up: 'post' },

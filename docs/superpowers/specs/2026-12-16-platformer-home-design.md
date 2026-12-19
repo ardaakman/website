@@ -151,3 +151,8 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 - The blog room, down the lift, is the garden by moonlight (`caveTheme('blog')`), and a wolf roams it.
 - Each room has its own bug: blue (hub), ladybird (about), gold (projects), violet (blog), green (socials), crabs (island).
 - The burrow has three torches.
+
+## Round 15 (2026-12-18): chats
+
+- The text box can hold a chat (`dialog.js`, `openPanel({ choices, onChoice })`): choices listed under the text; ↑/↓ (or w/s) move, enter or space picks, 1-9 pick straight away, a click picks. A pick shows its reply above the choices, which stay so the rest can be asked. A box with one answer has no choices and opens as before.
+- The wolf (Leah) is a 22x13 sprite with a raised head, upright ears, a long snout and a low bushy tail. Up at her opens a chat: "how you doing, leah?" → Woof!, "pet" → Woof woof! (two barks, hearts). Sound `woof`.

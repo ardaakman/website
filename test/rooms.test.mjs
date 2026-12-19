@@ -209,3 +209,7 @@ test('crabs keep off the hole and its shovel', () => {
   const hole = roomLayout('island', []).things.find((x) => x.kind === 'hole');
   for (const [a, b] of groundSegments('island', 320)) assert.ok(b <= hole.x - 4 || a >= hole.x + hole.w + 26, `${a}-${b}`);
 });
+
+test('up at the wolf starts a chat', () => {
+  assert.equal(triggerFor({ kind: 'wolf' }, 'up'), 'chat');
+});

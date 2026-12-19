@@ -227,6 +227,11 @@ export function createAudio({ muted = false } = {}) {
       tone({ f0: 1400, f1: 1900, dur: 0.08, vol: 0.05, type: 'sine' });
       tone({ f0: 1700, f1: 2200, dur: 0.06, at: 0.11, vol: 0.04, type: 'sine' });
     },
+    // A wolf's bark: a short rough drop in pitch.
+    woof: () => {
+      tone({ f0: 360, f1: 190, dur: 0.14, vol: 0.12, type: 'sawtooth' });
+      hiss({ dur: 0.08, freq: 900, type: 'bandpass', vol: 0.2 });
+    },
     // A wave breaking on the sand: a bright crash, then the long wash of foam.
     surf: () => {
       hiss({ dur: 0.9, freq: 2400, type: 'bandpass', vol: 0.3 * waves, sweep: 900 });

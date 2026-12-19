@@ -278,12 +278,25 @@ const bugFrames = [...bug, flash(bug[0])];
 const shell = (light, dark) => bugFrames.map((f) => f.map((r) => r.replace(/C/g, light).replace(/D/g, dark)));
 const bugKinds = { red: shell('R', 'k'), gold: shell('i', 'I'), violet: shell('L', 'E'), green: shell('v', 'V') };
 
-// ---------- the wolf in the blog room (16 x 10), facing right, 2 walking frames ----------
-const wolfTop = ['..........k.k...', '.........ksksk..', 'k........ksssssk', 'sk.......ksseskk',
-  'ksk.kkkkkksssssk', '.kslsssssssssWk.', '..kssssssssWWk..', '..ksWWWWWWsk....'];
+// ---------- the wolf in the blog room (22 x 13), facing right, 2 walking frames ----------
+// Head held up on a neck above the back, upright ears, a long snout, amber eyes, a dark saddle,
+// a pale ruff and belly, a bushy tail hanging low, and long legs.
+const wolfTop = [
+  '...............k.k....',
+  '..............klklk...',
+  '.............ksssssk..',
+  '.............kssZsssk.',
+  '............kssssssssk',
+  '...kkkkkkkkksssWkkk...',
+  '.kkllllllllllssWWk....',
+  'kslsssssssssssssWWk...',
+  'ksk.ksssssssssssWk....',
+  'kk..kWWWWWWWWWWWk.....',
+  '....ksk.......ksk.....',
+];
 const wolf = [
-  [...wolfTop, '..k.k.....k.k...', '..k.k.....k.k...'],
-  [...wolfTop, '...k.k...k.k....', '...k.k...k.k....'],
+  [...wolfTop, '....ks........ks......', '....kk........kk......'],
+  [...wolfTop, '...ks..........ks.....', '..kk............kk....'],
 ];
 
 // ---------- island crab (8 x 6), walks sideways like the bug ----------

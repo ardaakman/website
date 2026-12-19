@@ -531,16 +531,24 @@ async function boot() {
     });
     G.critters = critters;
 
-    // A wolf roams the moonlit blog room. It stops and looks at you when you come close.
+    // A wolf roams the moonlit blog room. It stops and looks at you when you come close, and up
+    // at it starts a chat. It is a thing too, so `near` finds it; its place follows the wolf.
     G.wolf = null;
     if (room === 'blog') {
       const wolf = makeVillager(Math.round(width * 0.6), { minX: 50, maxX: width - 20, speed: 20 });
+      const spot = { id: 'wolf', kind: 'wolf', x: wolf.x - 11, y: GROUND_Y - 13, w: 22, h: 13, chat: content.wolf };
+      things.push(spot);
+      objs[spot.id] = wolf;
       G.wolf = wolf;
       k.add([k.z(7), {
-        update() { stepVillager(wolf, k.dt(), player.pos.x); },
+        update() {
+          if (!state.transitioning && !state.panelOpen) stepVillager(wolf, k.dt(), player.pos.x);
+          spot.x = wolf.x - spot.w / 2;
+        },
         draw() {
           const frame = wolf.walking ? Math.floor(k.time() * 8) % 2 : 0;
-          k.drawSprite({ sprite: 'wolf', frame, pos: k.vec2(Math.round(wolf.x), GROUND_Y), anchor: 'bot', flipX: wolf.dir < 0 });
+          const hop = Math.round(Math.sin(wolf.hop * Math.PI) * 4);
+          k.drawSprite({ sprite: 'wolf', frame, pos: k.vec2(Math.round(wolf.x), GROUND_Y - hop), anchor: 'bot', flipX: wolf.dir < 0 });
         },
       }]);
     }
@@ -852,7 +860,7 @@ async function boot() {
           continue;
         }
         if (t.kind === 'bush') continue;
-        const pad = t.person || t.creature ? 8 : 4; // wanderers move, so they are a little easier to reach
+        const pad = t.person || t.creature || t.kind === 'wolf' ? 8 : 4; // wanderers move, so they are a little easier to reach
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
         const d = Math.abs(player.pos.x - (t.x + t.w / 2));
         if (d < bestD) { bestD = d; best = t; }
@@ -864,6 +872,7 @@ async function boot() {
       if (t.kind === 'hole') return t.back ? '↑ climb out' : '↓ climb in';
       if (t.to) return `${triggerFor(t, 'up') ? '↑' : '↓'} ${t.back ? 'back' : t.to}`;
       if (t.kind === 'interest') return `↑ ${t.item.name}`;
+      if (t.kind === 'wolf') return '↑ say hi';
       if (t.kind === 'bench' && t.hammock && !sitting) return '↑ nap';
       if (t.kind === 'linksign') return `↑ ${t.link}`;
       if (t.kind === 'stone') return `↑ ${ABOUT_TITLES[t.index] ?? 'read'}`;
@@ -883,6 +892,7 @@ async function boot() {
       if (t.kind === 'boat') return t.y - 36;
       if (t.kind === 'hole') return t.back ? GROUND_Y - 30 : GROUND_Y - 26;
       if (t.kind === 'interest') return t.y - 22;
+      if (t.kind === 'wolf') return GROUND_Y - 24;
       if (t.kind === 'bench' && t.hammock) return GROUND_Y - 26;
       if (t.kind === 'bench' && sitting) return t.y - 22; // above the sitting traveller's head
       return t.y - 4;
@@ -936,6 +946,25 @@ async function boot() {
         show({
           title: p.name,
           html: `<p>${p.blurb}</p><p class="links"><a href="${p.url}" target="_blank" rel="noopener">visit ↗</a><a href="${p.source}" target="_blank" rel="noopener">source ↗</a></p>`,
+        });
+      } else if (action === 'chat') {
+        // A chat: the box lists choices. The wolf barks once for hello and twice when petted.
+        const c = t.chat;
+        const hop = () => k.tween(0, 1, 0.35, (v) => { o.hop = v; }).onEnd(() => { o.hop = 0; });
+        sound.play('woof');
+        hop();
+        show({
+          title: c.title,
+          html: `<p>${c.intro}</p>`,
+          choices: c.choices,
+          onChoice: (ch) => {
+            sound.play('woof');
+            hop();
+            if (ch.id === 'pet') {
+              k.wait(0.22, () => { sound.play('woof'); hop(); });
+              puff(k.vec2(o.x, GROUND_Y - 14), 6, { c: '#ff8fb8', up: 26, spread: 16, life: 0.8 });
+            }
+          },
         });
       } else if (action === 'interest') {
         // A current interest: the find bobs up, and its note opens.

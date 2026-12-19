@@ -98,6 +98,16 @@ body.ready { visibility: visible; }
 #panel h2:empty { display: none; }
 #panel-body { font-size: 20px; line-height: 1.55; color: #e3ead6; }
 #panel-body p + p { margin-top: 12px; }
+#panel-body .say { font-size: 30px; color: #ffe9a8; letter-spacing: 0.04em; text-shadow: 0 0 12px rgba(255, 207, 107, 0.4); }
+/* Choices in a chat: a list under the text, the highlighted one marked with a pointer. */
+#panel-choices { list-style: none; margin: 18px 0 0; padding: 12px 0 0; border-top: 1px dashed rgba(227, 234, 214, 0.25); }
+#panel-choices[hidden] { display: none; }
+#panel-choices .choice { display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
+  font: 15px var(--mono); color: #b9c7b2; padding: 5px 8px 5px 26px; position: relative; border-radius: 3px; }
+#panel-choices .choice .num { display: inline-block; width: 22px; color: #6f8a78; }
+#panel-choices .choice.asked { color: #7f8f80; }
+#panel-choices .choice.sel { color: #ffe9a8; background: rgba(255, 233, 168, 0.08); }
+#panel-choices .choice.sel::before { content: '▸'; position: absolute; left: 9px; color: #ffcf6b; }
 #panel-body a { color: var(--pale); border-bottom: 1px solid rgba(255, 233, 168, 0.5); text-decoration: none; }
 #panel-body a:hover { border-bottom-color: var(--pale); text-shadow: 0 0 8px rgba(255, 233, 168, 0.7); }
 #panel-body .links { margin-top: 16px; font: 13px var(--mono); display: flex; gap: 18px; }

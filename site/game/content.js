@@ -19,6 +19,15 @@ export const content = {
     { id: 'linkedin', label: 'linkedin', url: 'https://www.linkedin.com/in/arda-akman/' },
     { id: 'twitter', label: 'twitter', url: 'https://x.com/arda_akmann' },
   ],
+  // The wolf in the blog room. Up at her opens a chat; each choice gets its reply.
+  wolf: {
+    title: 'leah',
+    intro: 'A grey wolf trots over and tilts her head at you.',
+    choices: [
+      { id: 'hi', label: 'how you doing, leah?', reply: '<p class="say">Woof!</p><p>Her tail sweeps the grass. Doing great, it seems.</p>' },
+      { id: 'pet', label: 'pet', reply: '<p class="say">Woof woof!</p><p>She leans into your hand and closes her eyes.</p>' },
+    ],
+  },
   // Current interests, in the burrow under the island. Each is a find dug out of the floor; `icon`
   // picks its picture (book, robot, brain, ballot).
   interests: [

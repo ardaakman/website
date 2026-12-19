@@ -1,6 +1,10 @@
 // The text panel. It is HTML so the text stays sharp, selectable and clickable.
+import { makeChat, moveChoice, pickChoice } from './dialog.js';
+
 const panel = () => document.getElementById('panel');
 let onCloseCb = null;
+let chat = null; // the choices on show, if the box is a chat
+let onChoiceCb = null;
 
 // Wrap each word of the text nodes in a span that fades in after the one before.
 function typewriter(root) {
@@ -23,21 +27,58 @@ function typewriter(root) {
   }
 }
 
-export function openPanel({ title = '', html, onClose = null }) {
+// Opens the box. With `choices` ({ label, reply }) it is a chat: the choices are listed under
+// the text, and picking one shows its reply there, the choices staying so you can ask the rest.
+export function openPanel({ title = '', html, choices = null, onChoice = null, onClose = null }) {
   const p = panel();
   p.querySelector('#panel-title').textContent = title;
-  const body = p.querySelector('#panel-body');
-  body.innerHTML = html;
-  typewriter(body);
-  p.classList.remove('done');
+  setBody(html);
   p.hidden = false;
   onCloseCb = onClose;
+  chat = choices?.length ? makeChat(choices) : null;
+  onChoiceCb = onChoice;
+  renderChoices();
+}
+
+function setBody(html) {
+  const body = panel().querySelector('#panel-body');
+  body.innerHTML = html;
+  typewriter(body);
+  panel().classList.remove('done');
+}
+
+function renderChoices() {
+  const list = panel().querySelector('#panel-choices');
+  list.innerHTML = '';
+  list.hidden = !chat;
+  if (!chat) return;
+  chat.choices.forEach((ch, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.tabIndex = -1; // the keys work through the page, so the buttons never need focus
+    b.className = `choice${i === chat.sel ? ' sel' : ''}${chat.picked.includes(i) ? ' asked' : ''}`;
+    b.innerHTML = `<span class="num">${i + 1}</span>${ch.label}`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); choose(i); });
+    b.addEventListener('mouseenter', () => { chat.sel = i; renderChoices(); });
+    li.append(b);
+    list.append(li);
+  });
+}
+
+function choose(i) {
+  const ch = pickChoice(chat, i);
+  setBody(ch.reply);
+  renderChoices();
+  onChoiceCb?.(ch, i);
 }
 
 export function closePanel() {
   const p = panel();
   if (p.hidden) return;
   p.hidden = true;
+  chat = null;
+  onChoiceCb = null;
   const cb = onCloseCb;
   onCloseCb = null;
   cb?.();
@@ -50,6 +91,18 @@ export function isPanelOpen() {
 // Clicking the dim area closes the panel; clicking the text shows it all at once.
 export function wirePanel() {
   const p = panel();
+  // In a chat: up and down (or w and s) move, enter or space picks, 1-9 pick straight away.
+  document.addEventListener('keydown', (e) => {
+    if (p.hidden || !chat) return;
+    const n = Number(e.key);
+    if (['ArrowUp', 'w'].includes(e.key)) moveChoice(chat, -1);
+    else if (['ArrowDown', 's'].includes(e.key)) moveChoice(chat, 1);
+    else if (e.key === 'Enter' || e.key === ' ') { choose(chat.sel); e.preventDefault(); return; }
+    else if (n >= 1 && n <= chat.choices.length) { choose(n - 1); return; }
+    else return;
+    e.preventDefault();
+    renderChoices();
+  });
   p.addEventListener('click', (e) => {
     if (e.target === p) closePanel();
     else p.classList.add('done');
