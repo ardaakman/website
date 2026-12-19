@@ -66,11 +66,14 @@ function renderChoices() {
   });
 }
 
+// A reply shows in the box; a goodbye closes it; an act (open the post, follow the link) is
+// left to the game, which closes the box itself.
 function choose(i) {
   const ch = pickChoice(chat, i);
-  setBody(ch.reply);
-  renderChoices();
-  onChoiceCb?.(ch, i);
+  const cb = onChoiceCb;
+  if (ch.close) { closePanel(); return; }
+  if (ch.reply) { setBody(ch.reply); renderChoices(); }
+  cb?.(ch, i);
 }
 
 export function closePanel() {

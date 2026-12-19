@@ -1,6 +1,7 @@
 ---
 title: How do models vote?
 date: 2026-11-02
+blurb: I handed real ballots to the machines, to see who they would vote for. Their answers... are quite something.
 ---
 ![A bald eagle reading a ballot](/images/how-do-models-vote/cover.jpg)
 

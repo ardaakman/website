@@ -98,7 +98,9 @@ body.ready { visibility: visible; }
 #panel h2:empty { display: none; }
 #panel-body { font-size: 20px; line-height: 1.55; color: #e3ead6; }
 #panel-body p + p { margin-top: 12px; }
-#panel-body .say { font-size: 30px; color: #ffe9a8; letter-spacing: 0.04em; text-shadow: 0 0 12px rgba(255, 207, 107, 0.4); }
+#panel-body .scene { font-style: italic; color: #b9c7b2; }
+#panel-body .aside { font: 13px var(--mono); color: #8fa38a; }
+#panel-body .say { font-size: 24px; color: #ffe9a8; letter-spacing: 0.04em; text-shadow: 0 0 12px rgba(255, 207, 107, 0.4); }
 /* Choices in a chat: a list under the text, the highlighted one marked with a pointer. */
 #panel-choices { list-style: none; margin: 18px 0 0; padding: 12px 0 0; border-top: 1px dashed rgba(227, 234, 214, 0.25); }
 #panel-choices[hidden] { display: none; }

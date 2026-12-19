@@ -15,6 +15,7 @@
  *   ---
  *   title: My Post Title
  *   date: 2026-06-29
+ *   blurb: One teaser line (optional; the blog room's characters say it)
  *   ---
  *   Markdown body...
  *
@@ -530,6 +531,7 @@ function readTree(segments) {
         segments,
         title: meta.title || slug,
         date: meta.date || '',
+        blurb: meta.blurb || '',
         dateLabel: formatDate(meta.date),
         html: renderMarkdown(body),
       });
@@ -565,6 +567,7 @@ function flattenPosts(node) {
     title: p.title,
     date: p.date,
     url: '/blog/' + [...p.segments, p.slug + '.html'].map(encodeURIComponent).join('/'),
+    ...(p.blurb ? { blurb: p.blurb } : {}), // a teaser line, for the blog room's characters
   }));
   return own.concat(...node.dirs.map(flattenPosts));
 }

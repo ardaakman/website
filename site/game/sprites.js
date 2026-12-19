@@ -279,19 +279,19 @@ const shell = (light, dark) => bugFrames.map((f) => f.map((r) => r.replace(/C/g,
 const bugKinds = { red: shell('R', 'k'), gold: shell('i', 'I'), violet: shell('L', 'E'), green: shell('v', 'V') };
 
 // ---------- the wolf in the blog room (22 x 13), facing right, 2 walking frames ----------
-// Head held up on a neck above the back, upright ears, a long snout, amber eyes, a dark saddle,
-// a pale ruff and belly, a bushy tail hanging low, and long legs.
+// A real wolf, but a friendly one: head up on its neck, upright ears, a long snout, a dark eye,
+// a soft grey coat with a pale belly, the tail held up, and long legs.
 const wolfTop = [
   '...............k.k....',
   '..............klklk...',
-  '.............ksssssk..',
-  '.............kssZsssk.',
-  '............kssssssssk',
-  '...kkkkkkkkksssWkkk...',
-  '.kkllllllllllssWWk....',
-  'kslsssssssssssssWWk...',
-  'ksk.ksssssssssssWk....',
-  'kk..kWWWWWWWWWWWk.....',
+  '.kk..........ksssssk..',
+  'kWsk.........ksssesssk',
+  '.ksk........kssssssssk',
+  '..kskkkkkkkksssWkkk...',
+  '...kssllllsssssWWk....',
+  '...ksssssssssssssWWk..',
+  '...ksssssssssssssWk...',
+  '....kWWWWWWWWWWWWk....',
   '....ksk.......ksk.....',
 ];
 const wolf = [
