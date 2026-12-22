@@ -501,12 +501,15 @@ test('secret: a jump from the jetty onto the boat sails to the island, and the b
   await roomReady(page, 'island');
   const back = await page.evaluate(() => window.__game.things.find((t) => t.to === 'hub'));
   expect(back.kind).toBe('boat');
+  // You ride where you landed, not in the middle of the boat.
+  expect(await page.evaluate(() => [window.__game.stoodAt === window.__game.castOffAt, window.__game.stoodAt !== 26])).toEqual([true, true]);
   const x = await page.evaluate(() => window.__game.player.x);
   expect(x).toBeGreaterThan(back.x + back.w); // put ashore, not left on the boat
   await walkTo(page, back.x + back.w + 26);
   await jumpAboard(page, -1);
   await page.waitForFunction(() => location.hash === '#/', null, { timeout: 8000 });
   await roomReady(page, 'hub');
+  expect(await page.evaluate(() => [window.__game.stoodAt === window.__game.castOffAt, window.__game.stoodAt !== 26])).toEqual([true, true]);
   const px = await page.evaluate(() => window.__game.player.x);
   expect(px).toBeLessThan(boat.x); // back on the jetty
   expect(px).toBeGreaterThan(boat.x - 60);

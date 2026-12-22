@@ -133,6 +133,7 @@ async function boot() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shake = (n) => { if (!calm) k.shake(n); };
   let prevRoom = null;
+  let seat = null; // how far along the boat you stood when it cast off, to stand there on arrival too
   let posts = [];
   try {
     const r = await fetch('/blog/posts.json', { cache: 'no-cache', signal: AbortSignal.timeout(POSTS_TIMEOUT_MS) });
@@ -752,10 +753,13 @@ async function boot() {
         o.dir = inPond ? -1 : 1;
         o.sail = 1;
         o.x = inPond ? width + 40 : -t.w - 50;
-        p = standIn(o.x + t.w / 2, t.y, 'idle');
+        p = standIn(o.x + (seat ?? t.w / 2), t.y, 'idle');
         p.z = Z.player;
         p.flipX = inPond;
-        const ride = p.onUpdate(() => { p.pos = k.vec2(o.x + t.w / 2, t.y + o.bob); });
+        const at = seat ?? t.w / 2;
+        seat = null;
+        G.stoodAt = at;
+        const ride = p.onUpdate(() => { p.pos = k.vec2(o.x + at, t.y + o.bob); });
         await tween(o.x, t.x, 1.4, (v) => { o.x = v; }, k.easings.easeOutQuad);
         shake(1);
         sound.play('thud');
@@ -847,6 +851,8 @@ async function boot() {
         p.play('idle');
         p.z = Z.player;
         const off = p.pos.x - o.x;
+        seat = off;
+        G.castOffAt = off;
         o.dir = inPond ? 1 : -1;
         p.onUpdate(() => { p.pos = k.vec2(o.x + off, t.y + o.bob); });
         shake(1);
