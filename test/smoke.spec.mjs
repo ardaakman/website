@@ -1,10 +1,34 @@
 import { test, expect } from '@playwright/test';
 
-const GUIDE = '← → move · space jump · x strike · ↑ read / enter · ↓ descend · esc close';
+const GUIDE = '← → move space jump x strike ↑ read / enter ↓ descend esc close or just click';
+
+// Sound is off until asked for. The tests listen, so they start with it on.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { try { if (localStorage.getItem('sound') === null) localStorage.setItem('sound', 'on'); } catch { /* no storage on this page */ } });
+});
 
 async function gameReady(page) {
   await page.goto('/');
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.moving === false);
+}
+
+// Everything there is to read is on the page, game or no game.
+async function stillPage(page) {
+  await expect(page.locator('#poster')).toBeVisible();
+  for (const id of ['bio', 'work', 'writing', 'interests', 'hello']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await expect(page.locator('#bio')).toContainText('Berkeley');
+}
+
+// Click or tap the middle of a thing in the garden.
+async function clickThing(page, id, how = 'click') {
+  const at = await page.evaluate((i) => {
+    const t = window.__game.things.find((x) => x.id === i);
+    const c = document.getElementById('game').getBoundingClientRect();
+    const px = c.width / 320;
+    return [c.left + (t.x + t.w / 2 - window.__game.cam + 160) * px, c.top + 138 * px];
+  }, id);
+  if (how === 'tap') await page.touchscreen.tap(...at);
+  else await page.mouse.click(...at);
 }
 
 // Hold an arrow until the player's x passes the target, then let go.
@@ -20,14 +44,13 @@ async function walkTo(page, x) {
   await page.waitForTimeout(150);
 }
 
-test('game page loads clean with the guide and toggle', async ({ page }) => {
+test('the home page loads clean, with the garden and its guide', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await gameReady(page);
   await expect(page.locator('canvas#game')).toBeVisible();
-  await expect(page.locator('#guide')).toHaveText(GUIDE);
-  await expect(page.locator('#mode-toggle')).toHaveCount(0);
+  await expect(page.locator('#guide .keys')).toHaveText(GUIDE);
   expect(errors).toEqual([]);
 });
 
@@ -180,26 +203,30 @@ test('a broken blog list (not an array) still opens the blog room', async ({ pag
   await expect(page.locator('#loading')).toBeHidden();
 });
 
-test('if the game never finishes loading, the visitor lands on the simple page', async ({ page }) => {
+test('if the game never finishes loading, the still picture and the whole page stay', async ({ page }) => {
   test.setTimeout(40000);
   await page.route('**/vendor/kaplay.mjs', () => {}); // never answers
   await page.goto('/');
-  await page.waitForURL('**/simple.html', { timeout: 22000 });
+  await expect(page.locator('#stage')).toHaveClass(/failed/, { timeout: 22000 });
+  await stillPage(page);
 });
 
 test('with many posts the blog room scrolls, and up at a post sign opens the post', async ({ page }) => {
   const posts = Array.from({ length: 12 }, (_, i) => ({ title: `post ${i}`, date: `2026-12-${String(i + 1).padStart(2, '0')}`, url: `/blog/p${i}.html` }));
   await page.route('**/blog/posts.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(posts) }));
-  await page.route('**/blog/p11.html', (r) => r.fulfill({ contentType: 'text/html', body: '<title>p11</title>post eleven' }));
+  await page.route(/\/blog\/p\d+\.html$/, (r) => r.fulfill({ contentType: 'text/html', body: 'a post' }));
   await page.goto('/#/blog');
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog' && window.__game.moving === false);
   const last = await page.evaluate(() => window.__game.things.filter((t) => t.kind === 'stele').at(-1));
   expect(last.x).toBeGreaterThan(320);
   await walkToThing(page, last.id);
   await page.keyboard.press('ArrowUp'); // the holder starts a chat
+  // Twelve people roam here, so whoever is nearest answers: the post must be the one they named.
+  await expect(page.locator('#panel-title')).toHaveText(/^post \d+$/);
+  const n = (await page.locator('#panel-title').textContent()).slice(5);
   await expect(page.locator('#panel-choices .choice')).toHaveCount(3);
   await page.keyboard.press('Enter'); // the first choice reads the post
-  await page.waitForURL('**/blog/p11.html');
+  await page.waitForURL(`**/blog/p${n}.html`);
 });
 
 test('the about room: the first person tells the bio when asked; esc closes it and stays in the room', async ({ page }) => {
@@ -209,9 +236,9 @@ test('the about room: the first person tells the bio when asked; esc closes it a
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#panel')).toBeVisible();
   await expect(page.locator('#panel-body .scene')).toContainText('gardener');
-  await expect(page.locator('#panel')).not.toContainText('I build backend systems');
+  await expect(page.locator('#panel')).not.toContainText('I work on infrastructure');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#panel')).toContainText('I build backend systems');
+  await expect(page.locator('#panel')).toContainText('I work on infrastructure');
   // While the panel is open the character stays put.
   const x = await page.evaluate(() => window.__game.player.x);
   await page.keyboard.down('ArrowRight');
@@ -269,14 +296,7 @@ test('walking into the bush by the pond rustles it and hides you in the leaves',
   await page.waitForFunction(() => window.__game.inBush === false, null, { timeout: 2000 });
 });
 
-test('there is no simple mode button; an old saved simple choice still gets the game', async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('mode', 'simple'));
-  await gameReady(page);
-  await expect(page.locator('#mode-toggle')).toHaveCount(0);
-});
-
-test('a loading screen shows while the game loads, then fades away', async ({ page }) => {
+test('the page is readable at once, over a still picture, while the game loads', async ({ page }) => {
   // Hold the game library back so the loading screen stays up long enough to see.
   let release;
   const held = new Promise((r) => { release = r; });
@@ -285,6 +305,7 @@ test('a loading screen shows while the game loads, then fades away', async ({ pa
   const loading = page.locator('#loading');
   await expect(loading).toBeVisible();
   await expect(loading).toContainText('loading');
+  await stillPage(page);
   release();
   await page.waitForFunction(() => window.__game?.ready === true);
   await expect(loading).toBeHidden();
@@ -301,11 +322,20 @@ test('the canvas keeps a whole-number scale on resize', async ({ page }) => {
 });
 
 test.describe('on a phone', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test('gets the plain page, since the game needs a keyboard, with no switch to the game', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForURL('**/simple.html');
-    await expect(page.locator('#mode-toggle')).toHaveCount(0);
+  test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 3, viewport: { width: 390, height: 844 } });
+  test('gets the same page, and a tap on a door walks there and goes in', async ({ page }) => {
+    await gameReady(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expect(page.locator('#tip')).toBeHidden(); // there are no keys to teach
+    await clickThing(page, 'door-about', 'tap');
+    await page.waitForFunction(() => window.__game.room === 'about' && window.__game.ready);
+  });
+  test('the picture follows the traveller', async ({ page }) => {
+    await gameReady(page);
+    await expect(page.locator('#labels a', { hasText: 'projects' })).toHaveClass(/off/);
+    const box = await page.locator('#stage').boundingBox();
+    await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height * 0.3); // open air: just walk
+    await expect(page.locator('#labels a', { hasText: 'projects' })).not.toHaveClass(/off/);
   });
 });
 
@@ -400,28 +430,6 @@ test('the whole character stays on screen at both ends of a room', async ({ page
   expect(x).toBeLessThanOrEqual(w - 6);
 });
 
-test('nothing moves under the loading screen', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__game?.built === true);
-  const done = () => page.evaluate(() => document.getElementById('loading').classList.contains('done'));
-  if (await done()) test.skip(true, 'loaded too slowly to observe');
-  await page.keyboard.down('ArrowRight');
-  // Watch every frame while the loading screen is up.
-  await page.waitForFunction(() => window.__game.player.x > 0); // the first frame places the traveller
-  const moved = await page.evaluate(() => new Promise((res) => {
-    const x0 = window.__game.player.x;
-    let last = x0;
-    const tick = () => {
-      if (document.getElementById('loading').classList.contains('done')) return res(last - x0);
-      last = window.__game.player.x;
-      requestAnimationFrame(tick);
-    };
-    tick();
-  }));
-  await page.keyboard.up('ArrowRight');
-  expect(moved).toBe(0);
-});
-
 test('sitting on the bench shows how to get up, and the socials hint sits over the moth', async ({ page }) => {
   await openRoom(page, 'socials');
   await page.waitForFunction(() => window.__game.moving === false);
@@ -452,10 +460,11 @@ test('an unknown room address is corrected to the hub address', async ({ page })
   expect(await page.evaluate(() => location.hash)).toBe('#/');
 });
 
-test('a failed game load falls back to the simple page', async ({ page }) => {
+test('a failed game load leaves the still picture and the whole page', async ({ page }) => {
   await page.route('**/game/scenery.js', (r) => r.abort());
   await page.goto('/');
-  await page.waitForURL('**/simple.html');
+  await expect(page.locator('#stage')).toHaveClass(/failed/);
+  await stillPage(page);
 });
 
 // ---------- the pond at the hub's right end, and the secret island ----------
@@ -742,23 +751,14 @@ test('turning the sound back on gives a little blip', async ({ page }) => {
   expect((await played(page)).at(-1)).toBe('blip');
 });
 
-// ---------- blog pages where the game runs ----------
-test('a blog post wears the game skin, with the way back to the blog room', async ({ page }) => {
+// ---------- blog pages ----------
+test('a blog post shares the look of the home page, and leads back to the blog room', async ({ page }) => {
+  await page.goto('/');
+  const look = () => page.evaluate(() => { const c = getComputedStyle(document.body); return [c.backgroundColor, c.color, c.fontFamily]; });
+  const home = await look();
   await page.goto('/blog/how-do-models-vote.html');
-  const fun = () => page.evaluate(() => document.documentElement.classList.contains('fun'));
-  expect(await fun()).toBe(true);
-  await expect(page.locator('.fun-back')).toBeVisible();
-  await expect(page.locator('.theme-toggle')).toBeHidden();
-  // Dark garden colours, like the game.
-  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).not.toBe('rgb(255, 255, 255)');
-  // No switch to a plain page any more.
-  await expect(page.locator('.fun-simple')).toHaveCount(0);
-});
-
-test('the lift back from a post comes out in the blog room', async ({ page }) => {
-  await page.goto('/blog/how-do-models-vote.html');
-  await page.click('.fun-back');
+  expect(await look()).toEqual(home);
+  await page.click('.garden-back');
   await page.waitForFunction(() => window.__game?.ready === true && window.__game.room === 'blog');
 });
 
@@ -911,4 +911,172 @@ test('a choice can be clicked with the mouse, after hovering over the others', a
   await expect(choices.nth(1)).toHaveClass(/sel/);
   await choices.nth(1).click();
   await expect(page.locator('#panel-body')).toContainText('Woof woof!');
+});
+
+// ---------- a personal site first ----------
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('everything there is to read is on the page', async ({ page }) => {
+    await page.goto('/');
+    await stillPage(page);
+    await expect(page.locator('#writing a').first()).toHaveAttribute('href', '/blog/how-do-models-vote.html');
+  });
+});
+
+test('a click on a door walks there and goes in, and the link under the picture comes back', async ({ page }) => {
+  await gameReady(page);
+  await clickThing(page, 'gate-projects');
+  await page.waitForFunction(() => window.__game.room === 'projects' && window.__game.ready && window.__game.moving === false);
+  await page.click('#back');
+  await page.waitForFunction(() => window.__game.room === 'hub' && window.__game.ready);
+  await expect(page.locator('#back')).toBeHidden();
+});
+
+test('every way out of the garden has its name over it, and the name is a link', async ({ page }) => {
+  await gameReady(page);
+  await expect(page.locator('#labels a')).toHaveText(['about', 'socials', 'blog', 'projects']);
+  await page.click('#labels a:has-text("socials")');
+  await page.waitForFunction(() => window.__game.room === 'socials' && window.__game.ready);
+  await expect(page.locator('#labels a')).toHaveCount(0);
+});
+
+test('a click on the boat makes the running jump aboard', async ({ page }) => {
+  await gameReady(page);
+  await walkTo(page, 380);
+  await page.waitForTimeout(700);
+  await clickThing(page, 'boat-island');
+  await page.waitForFunction(() => window.__game.room === 'island' && window.__game.ready, null, { timeout: 12000 });
+  expect(await page.evaluate(() => window.__game.splashes)).toBe(0);
+});
+
+test('an arrow key takes over from a click', async ({ page }) => {
+  await gameReady(page);
+  await clickThing(page, 'gate-projects');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowLeft', { delay: 80 });
+  await page.waitForTimeout(100);
+  const x = await page.evaluate(() => window.__game.player.x);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__game.player.x)).toBe(x);
+});
+
+test('tab moves on from the garden to the links', async ({ page }) => {
+  await gameReady(page);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('game');
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('A');
+});
+
+test('past the garden the arrow keys scroll the page, and the garden rests in silence', async ({ page }) => {
+  await gameReady(page);
+  await page.evaluate(() => document.getElementById('hello').scrollIntoView({ behavior: 'instant' }));
+  await page.waitForFunction(() => document.activeElement !== document.getElementById('game'));
+  const [y, x] = await page.evaluate(() => [scrollY, window.__game.player.x]);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(y);
+  expect(await page.evaluate(() => window.__game.player.x)).toBe(x);
+  expect(await page.evaluate(() => window.__game.sound.waves)).toBe(0);
+});
+
+test('a section link scrolls the page and leaves the garden where it was', async ({ page }) => {
+  await openRoom(page, 'about');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await page.click('.top a:has-text("projects")');
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => [location.hash, window.__game.room, scrollY > 200])).toEqual(['#work', 'about', true]);
+  await page.goto('/#work');
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true);
+  expect(await page.evaluate(() => [location.hash, window.__game.room])).toEqual(['#work', 'hub']);
+});
+
+test('from far down the page, a room link brings the garden back into view', async ({ page }) => {
+  await gameReady(page);
+  await page.evaluate(() => document.getElementById('hello').scrollIntoView({ behavior: 'instant' }));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { location.hash = '#/blog'; });
+  await page.waitForFunction(() => window.__game.room === 'blog' && window.__game.ready && window.__game.moving === false);
+  await expect(page.locator('#stage')).toBeInViewport({ ratio: 0.9 });
+});
+
+test('a chat opened with a click starts on its first answer, wherever the mouse rests', async ({ page }) => {
+  await openRoom(page, 'blog');
+  await page.waitForFunction(() => window.__game.moving === false);
+  const holder = await page.evaluate(() => window.__game.things.find((t) => t.kind === 'stele').id);
+  await clickThing(page, holder);
+  await expect(page.locator('#panel')).toBeVisible({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await expect(page.locator('#panel-choices .choice').first()).toHaveClass(/sel/);
+  await page.locator('#panel-choices .choice').nth(1).hover();
+  await expect(page.locator('#panel-choices .choice').nth(1)).toHaveClass(/sel/);
+});
+
+// ---------- where am I ----------
+const here = (page) => page.locator('.top nav a[aria-current]');
+
+test('in every room the menu, the sign and the tab say where you are', async ({ page }) => {
+  await gameReady(page);
+  await expect(here(page)).toHaveText(['home']);
+  await expect(page.locator('#title')).toBeHidden();
+  for (const [room, entry] of [['about', ['about']], ['projects', ['projects']], ['blog', ['blog']], ['burrow', ['interests']], ['socials', []], ['island', []]]) {
+    await page.evaluate((r) => { location.hash = `#/${r}`; }, room);
+    await page.waitForFunction((r) => window.__game.room === r && window.__game.ready, room);
+    await expect(here(page)).toHaveText(entry);
+    await expect(page.locator('#title')).toBeVisible();
+    await expect(page.locator('#title')).toHaveText(room);
+    await expect(page).toHaveTitle(`${room} · Arda Akman`);
+  }
+  await page.click('.top nav a:has-text("home")');
+  await page.waitForFunction(() => window.__game.room === 'hub' && window.__game.ready);
+  await expect(here(page)).toHaveText(['home']);
+  await expect(page).toHaveTitle('Arda Akman');
+});
+
+test('down the page the menu stays in sight and marks the section you are reading', async ({ page }) => {
+  await gameReady(page);
+  for (const name of ['about', 'projects', 'interests']) {
+    await page.click(`.top nav a:has-text("${name}")`);
+    await expect(here(page)).toHaveText([name]);
+    await expect(here(page)).toBeInViewport();
+  }
+  await page.click('.top nav a:has-text("home")');
+  await expect(here(page)).toHaveText(['home']);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('blog pages mark blog in the menu', async ({ page }) => {
+  for (const url of ['/blog/', '/blog/how-do-models-vote.html']) {
+    await page.goto(url);
+    await expect(here(page)).toHaveText(['blog']);
+  }
+});
+
+test('a link in the box has one unbroken underline', async ({ page }) => {
+  await openRoom(page, 'projects');
+  await page.waitForFunction(() => window.__game.moving === false);
+  await clickThing(page, await page.evaluate(() => window.__game.things.find((t) => t.kind === 'shrine').id));
+  await expect(page.locator('#panel')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#panel-body .links a').first()).toHaveText('visit ↗');
+  await expect(page.locator('#panel-body .links a').first().locator('.tw')).toHaveCount(1);
+});
+
+test('sound is off for a new visitor, and stays silent while they play', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage(); // without the tests' own setting
+  await gameReady(page);
+  await expect(page.locator('#sound-toggle')).toHaveText('sound off');
+  await page.keyboard.press('ArrowRight', { delay: 200 });
+  expect(await page.evaluate(() => window.__game.sound.on)).toBe(false);
+  await page.context().close();
+});
+
+test('coming back from a post goes straight to the blog room, never through the garden', async ({ page }) => {
+  await page.route('**/vendor/kaplay.mjs', async (r) => { await new Promise((res) => setTimeout(res, 1500)); await r.continue(); });
+  await page.goto('/blog/how-do-models-vote.html');
+  await page.click('.garden-back');
+  await page.waitForSelector('#stage');
+  await expect(page.locator('#poster')).toBeHidden();
+  await expect(here(page)).toHaveText(['blog']);
+  await page.waitForFunction(() => window.__game?.ready === true);
+  expect(await page.evaluate(() => window.__game.room)).toBe('blog');
+  await expect(page.locator('#poster')).toBeHidden();
 });

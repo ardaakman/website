@@ -1,8 +1,9 @@
-// Site text, copied from the simple page. Bio items are HTML.
+// Site text: the home page and the garden's characters both read it from here. Bio items are HTML.
+// The work history follows Arda's LinkedIn.
 export const content = {
   bio: [
-    'I build backend systems, infrastructure, and developer tooling.',
-    'Currently working on harness engineering at a new company. Previously at <a href="https://thundercompute.com" target="_blank" rel="noopener">Thunder Compute</a>, before that a founding engineer at <strong>Delve (YC&nbsp;W24)</strong> and a backend engineer at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a>. Studied CS at Berkeley.',
+    'I work on infrastructure, backend systems, and harness engineering.',
+    'Currently working on harness engineering and infrastructure around agents at a stealth company. Before that I took a break and played around with GPUs, mostly distributed systems and Kubernetes. I was the first hire and a founding engineer at <strong>Delve (YC&nbsp;W24)</strong>, cofounded ObviousAI, and interned at <a href="https://www.sigmacomputing.com/" target="_blank" rel="noopener">Sigma Computing</a> and Zendesk. Studied EECS at Berkeley.',
     "I like history a lot — <em>The Crusades Through Arab Eyes</em> is one of my favorite books. Lately I've been looking more into robots.",
     'Reach out if you want to chat, or if you have good learning sources in robotics. Feel free to <a href="https://x.com/arda_akmann" target="_blank" rel="noopener">DM me on Twitter</a>.',
   ],

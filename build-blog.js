@@ -21,12 +21,15 @@
  *
  * The output slug is the markdown filename without the .md extension.
  * Write posts locally, run `npm run build`, commit, and push.
+ *
+ * It also fills the marked parts of site/index.html: the bio, projects, interests and links from
+ * site/game/content.js (the garden reads the same file), and the list of posts.
  */
 
 const fs = require('fs');
 const path = require('path');
-// The game's own device check, so a blog page wears the game's look exactly where the game runs.
-const { initialMode, NARROW_PX } = require('./site/game/mode.js');
+const { content } = require('./site/game/content.js');
+const { SPRITES, PALETTE } = require('./site/game/sprites.js');
 
 const ROOT = __dirname;
 const SRC_DIR = path.join(ROOT, 'content', 'blog');
@@ -205,197 +208,107 @@ function formatDate(d) {
 
 // ---------- page templates ----------
 
-const HEAD_STYLE = `  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>A</text></svg>" />
+// A sprite's first frame as inline SVG, so the page shows the same art as the garden.
+function spriteSvg(name) {
+  const rows = SPRITES[name].frames[0];
+  const rects = [];
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      let n = 1;
+      while (row[x + n] === row[x]) n++;
+      if (PALETTE[row[x]]) rects.push(`<path fill="${PALETTE[row[x]]}" d="M${x} ${y}h${n}v1h-${n}z"/>`);
+      x += n;
+    }
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${rows[0].length} ${rows.length}" aria-hidden="true">${rects.join('')}</svg>`;
+}
+const ICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(spriteSvg('player'))}" />`;
+
+const HEAD = `  ${ICON}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;500;600&display=swap" rel="stylesheet" />
-  <script>
-    const theme = localStorage.getItem('theme') || 'light';
-    if (theme === 'dark') document.documentElement.classList.add('dark-mode');
-  </script>
-  <script id="mode-skin">
-    // Where the game runs, the page wears its night-garden look (see /game/blog-fun.css).
-    (function () {
-      var NARROW_PX = ${NARROW_PX};
-      var initialMode = ${initialMode.toString().replace(/\n/g, '\n      ')};
-      var mode = initialMode({
-        touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
-        width: innerWidth,
-      });
-      if (mode === 'game') document.documentElement.classList.add('fun');
-    })();
-  </script>
-  <link rel="stylesheet" href="/game/blog-fun.css" />
-  <style>
-    :root {
-      --bg: #ffffff;
-      --text: #111111;
-      --muted: #5a5a5a;
-      --border: #dddddd;
-      --code-bg: #f4f4f4;
-      --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
-      --serif: 'Newsreader', Georgia, serif;
-      --display: 'Cormorant Garamond', Georgia, serif;
-    }
-    html.dark-mode {
-      --bg: #060606;
-      --text: #f3f3f3;
-      --muted: #9a9a9a;
-      --border: #2a2a2a;
-      --code-bg: #121212;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; background: var(--bg); }
-    body {
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--serif);
-      font-size: 17px;
-      line-height: 1.75;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      transition: background-color 0.25s ease, color 0.25s ease;
-    }
-    a { color: inherit; text-decoration: none; transition: border-color 0.2s ease; }
-    ::selection { background: var(--text); color: var(--bg); }
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Jersey+15&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/theme.css" />`;
 
-    .container {
-      width: min(720px, calc(100% - 48px));
-      margin: 0 auto;
-      padding: 40px 0 64px;
-      animation: fadeIn 0.45s ease-out both;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      flex-wrap: wrap;
-      padding-bottom: 22px;
-      border-bottom: 1px solid var(--border);
-    }
-    .site-title {
-      font-family: var(--display);
-      font-size: 32px;
-      font-weight: 500;
-      letter-spacing: 0.03em;
-    }
-    nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
-    .nav-link {
-      color: var(--muted);
-      font-size: 14px;
-      letter-spacing: 0.04em;
-      text-transform: lowercase;
-      border-bottom: 1px solid transparent;
-      padding-bottom: 2px;
-    }
-    .nav-link:hover, .nav-link.active { color: var(--text); border-bottom-color: currentColor; }
-
-    .theme-toggle {
-      width: 34px; height: 34px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: transparent;
-      color: var(--text);
-      display: inline-flex; align-items: center; justify-content: center;
-      cursor: pointer;
-      transition: border-color 0.2s ease, transform 0.2s ease;
-    }
-    .theme-toggle:hover { border-color: var(--text); transform: translateY(-1px); }
-    .theme-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-    html.dark-mode .sun-icon { display: block; }
-    html.dark-mode .moon-icon { display: none; }
-    html:not(.dark-mode) .sun-icon { display: none; }
-    html:not(.dark-mode) .moon-icon { display: block; }
-
-    main { padding-top: 44px; }
-    h1 { font-family: var(--display); font-size: clamp(36px, 5vw, 46px); font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; margin-bottom: 8px; }
-    h2 { font-family: var(--display); font-size: 28px; font-weight: 500; margin: 36px 0 10px; }
-    h3 { font-family: var(--display); font-size: 23px; font-weight: 500; margin: 28px 0 8px; }
-    .lede { color: var(--muted); font-size: 15px; margin-bottom: 40px; }
-    .post-date { color: var(--muted); font-family: var(--mono); font-size: 13px; margin-bottom: 40px; }
-
-    article p { color: var(--muted); margin-bottom: 20px; }
-    article ul, article ol { color: var(--muted); padding-left: 24px; margin-bottom: 20px; }
-    article li { margin: 6px 0; }
-    article a { color: var(--text); border-bottom: 1px solid var(--border); }
-    article a:hover { border-bottom-color: currentColor; }
-    article strong { color: var(--text); font-weight: 600; }
-    article img { max-width: 100%; border-radius: 6px; }
-    blockquote { border-left: 2px solid var(--text); padding-left: 18px; color: var(--muted); margin-bottom: 20px; }
-    code { font-family: var(--mono); font-size: 0.85em; background: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
-    pre { background: var(--code-bg); border-radius: 8px; padding: 16px; overflow-x: auto; margin-bottom: 20px; }
-    pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.6; }
-    hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
-
-    .crumbs { color: var(--muted); font-family: var(--mono); font-size: 13px; margin-bottom: 32px; }
-    .crumbs a { border-bottom: 1px solid transparent; padding-bottom: 1px; }
-    .crumbs a:hover { color: var(--text); border-bottom-color: currentColor; }
-    .fs-list { list-style: none; font-family: var(--mono); font-size: 15px; }
-    .fs-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 16px;
-      padding: 12px 2px;
-      border-bottom: 1px solid var(--border);
-    }
-    .fs-item a { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; }
-    .fs-item a:hover .fs-name { color: var(--muted); }
-    .fs-icon { color: var(--muted); font-size: 13px; flex-shrink: 0; }
-    .fs-name { overflow-wrap: anywhere; }
-    .fs-dir .fs-name::after { content: '/'; color: var(--muted); }
-    .fs-meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-    .empty { color: var(--muted); }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @media (prefers-reduced-motion: reduce) { .container { animation: none; } * { transition: none !important; } }
-    @media screen and (max-width: 600px) {
-      .site-title { font-size: 26px; }
-      h1 { font-size: 32px; }
-    }
-  </style>`;
-
-const THEME_SCRIPT = `  <script>
-    const btn = document.getElementById('theme-toggle');
-    btn.addEventListener('click', () => {
-      const isDark = document.documentElement.classList.toggle('dark-mode');
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    });
-    // Back to the game's blog room, beside the one who holds this post: the button or esc.
-    const backToGame = () => {
+const BACK_SCRIPT = `  <script>
+    // Back to the garden's blog room, beside the one who holds this post: the link or esc.
+    const backToGarden = () => {
       try { sessionStorage.setItem('return-post', location.pathname); } catch (e) { /* storage blocked */ }
       location.href = '/#/blog';
     };
-    document.querySelector('.fun-back').addEventListener('click', (e) => { e.preventDefault(); backToGame(); });
-    addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && document.documentElement.classList.contains('fun')) backToGame();
-    });
+    document.querySelector('.garden-back').addEventListener('click', (e) => { e.preventDefault(); backToGarden(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') backToGarden(); });
   </script>`;
 
-const TOGGLE_BUTTON = `<button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
-          <svg class="theme-icon sun-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
-          <svg class="theme-icon moon-icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-        </button>`;
+const away = 'target="_blank" rel="noopener"';
+
+// The name and the links at the top of every page.
+function topBar(current) {
+  const here = (id) => (id === current ? ' aria-current="page"' : '');
+  return `<a class="name" href="/">arda akman</a>
+      <nav aria-label="Site">
+        <a href="/"${here('home')}>home</a>
+        <a href="/#bio">about</a>
+        <a href="/#work">projects</a>
+        <a href="/blog/"${here('blog')}>blog</a>
+        <a href="/#interests">interests</a>
+        ${content.links.map((l) => `<a href="${l.url}" ${away}>${l.label}</a>`).join('\n        ')}
+      </nav>`;
+}
 
 function siteHeader() {
-  return `    <div class="fun-bar">
-      <a class="fun-back" href="/#/blog">esc · back to the garden</a>
-    </div>
-    <header>
-      <a href="/" class="site-title">arda akman</a>
-      <nav>
-        <a class="nav-link active" href="/blog/">blog</a>
-        <a class="nav-link" href="https://github.com/ardaakman" target="_blank" rel="noopener">github</a>
-        <a class="nav-link" href="https://www.linkedin.com/in/arda-akman/" target="_blank" rel="noopener">linkedin</a>
-        <a class="nav-link" href="https://x.com/arda_akmann" target="_blank" rel="noopener">twitter</a>
-        ${TOGGLE_BUTTON}
-      </nav>
+  return `    <header class="top">
+      ${topBar('blog')}
     </header>`;
+}
+
+// ---------- the home page ----------
+
+// Which animal minds which link: the same ones as in the garden's socials room.
+const MINDER = { github: 'snail', linkedin: 'hedgehog', twitter: 'owl' };
+
+function homeParts(posts) {
+  const [what, been, , reach] = content.bio;
+  const part = (id, title, body) => `<section class="part" id="${id}">
+        <h2>${title}</h2>
+        <div>${body}</div>
+      </section>`;
+  const inner = (url) => (url.startsWith('/') ? '' : ` ${away}`);
+  const projects = content.projects.map((p) => `<li>
+          <h3><a href="${p.url}" ${away}>${p.name}</a></h3>
+          <p>${p.blurb} <a href="${p.source}" ${away}>source</a></p>
+        </li>`).join('');
+  const writing = posts.map((p) => `<li>
+          <div class="row"><h3><a href="${escapeAttr(p.url)}">${escapeHtml(p.title)}</a></h3>${p.date ? `<time datetime="${escapeAttr(p.date)}">${escapeHtml(formatDate(p.date))}</time>` : ''}</div>
+          ${p.blurb ? `<p>${escapeHtml(p.blurb)}</p>` : ''}
+        </li>`).join('');
+  const interests = content.interests.map((i) => `<li class="with-icon">
+          <div class="niche">${spriteSvg(`find-${i.icon}`)}</div>
+          <div><h3>${i.name}</h3><p>${i.text}${i.url ? ` <a href="${i.url}"${inner(i.url)}>${i.label}</a>` : ''}</p></div>
+        </li>`).join('');
+  const links = content.links.map((l) => `<a href="${l.url}" ${away}>${spriteSvg(`creature-${MINDER[l.id]}`)}${l.label}</a>`).join('');
+  return {
+    icon: ICON,
+    nav: topBar('home'),
+    hello: `<h1>hi, i'm arda.</h1>
+        <p>${what}</p>`,
+    parts: [
+      part('bio', 'about', `<p>${been}</p>`),
+      part('work', 'projects', `<ul>${projects}</ul>`),
+      ...(posts.length ? [part('writing', 'blog', `<ul>${writing}</ul>`)] : []),
+      part('interests', 'interests', `<ul>${interests}</ul>`),
+      part('hello', 'say hello', `<p>${reach}</p><div class="links walk">${links}</div>`),
+    ].join('\n      '),
+  };
+}
+
+function fillHome(html, posts) {
+  for (const [name, text] of Object.entries(homeParts(posts))) {
+    const mark = new RegExp(`(<!-- build:${name} -->)[\\s\\S]*?(<!-- /build:${name} -->)`);
+    if (!mark.test(html)) throw new Error(`site/index.html has no build:${name} mark`);
+    html = html.replace(mark, (_, a, b) => a + text + b);
+  }
+  return html;
 }
 
 // '/blog/' URL for a folder given its path segments (['foo', 'bar'] -> /blog/foo/bar/).
@@ -421,12 +334,13 @@ function postPage(post) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="${escapeAttr(post.title)}" />
   <title>${escapeHtml(post.title)} — Arda Akman</title>
-${HEAD_STYLE}
+${HEAD}
 </head>
-<body>
-  <div class="container">
+<body class="blog">
+  <div class="wrap">
 ${siteHeader()}
     <main>
+      <p><a class="garden-back" href="/#/blog">esc: back to the garden</a></p>
       <article>
         ${crumbs(post.segments, post.slug)}
         <h1>${escapeHtml(post.title)}</h1>
@@ -435,7 +349,7 @@ ${siteHeader()}
       </article>
     </main>
   </div>
-${THEME_SCRIPT}
+${BACK_SCRIPT}
 </body>
 </html>
 `;
@@ -449,15 +363,13 @@ function dirPage(node) {
     rows.push(
       `<li class="fs-item fs-dir"><a href="${escapeAttr(
         dirUrl(node.segments.slice(0, -1))
-      )}"><span class="fs-icon">&#8617;</span><span class="fs-name">..</span></a></li>`
+      )}"><span class="fs-name">..</span></a></li>`
     );
   }
   for (const dir of node.dirs) {
     const label = dir.count === 1 ? '1 post' : `${dir.count} posts`;
     rows.push(
-      `<li class="fs-item fs-dir"><a href="${escapeAttr(dirUrl(dir.segments))}"><span class="fs-icon">&#9656;</span><span class="fs-name">${escapeHtml(
-        dir.name
-      )}</span></a><span class="fs-meta">${label}</span></li>`
+      `<li class="fs-item fs-dir"><a href="${escapeAttr(dirUrl(dir.segments))}"><span class="fs-name">${escapeHtml(dir.name)}/</span></a><span class="fs-meta">${label}</span></li>`
     );
   }
   for (const post of node.posts) {
@@ -482,19 +394,20 @@ function dirPage(node) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Writing by Arda Akman." />
   <title>${escapeHtml(isRoot ? 'Blog' : `${node.name} — Blog`)} — Arda Akman</title>
-${HEAD_STYLE}
+${HEAD}
 </head>
-<body>
-  <div class="container">
+<body class="blog">
+  <div class="wrap">
 ${siteHeader()}
     <main>
+      <p><a class="garden-back" href="/#/blog">esc: back to the garden</a></p>
       ${isRoot ? '' : crumbs(node.segments.slice(0, -1), node.name)}
       <h1>${escapeHtml(title)}</h1>
       ${isRoot ? '<p class="lede">Notes on backend systems, infra, and whatever I find interesting.</p>' : ''}
       ${body}
     </main>
   </div>
-${THEME_SCRIPT}
+${BACK_SCRIPT}
 </body>
 </html>
 `;
@@ -581,7 +494,10 @@ function build() {
 
   writeTree(tree);
   // Flat post list for the game homepage's blog room, newest first.
-  fs.writeFileSync(path.join(OUT_DIR, 'posts.json'), JSON.stringify(flattenPosts(tree).sort((a, b) => (b.date || '').localeCompare(a.date || '')), null, 2) + '\n');
+  const posts = flattenPosts(tree).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  fs.writeFileSync(path.join(OUT_DIR, 'posts.json'), JSON.stringify(posts, null, 2) + '\n');
+  const home = path.join(ROOT, 'site', 'index.html');
+  fs.writeFileSync(home, fillHome(fs.readFileSync(home, 'utf8'), posts));
   console.log(`Built ${tree.count} post(s) -> site/blog/`);
 }
 

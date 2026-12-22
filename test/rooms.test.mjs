@@ -65,7 +65,8 @@ test('build-blog writes posts.json with one entry per post', () => {
   const dir = mkdtempSync(join(tmpdir(), 'blog-'));
   copyFileSync('build-blog.js', join(dir, 'build-blog.js'));
   mkdirSync(join(dir, 'site', 'game'), { recursive: true });
-  copyFileSync('site/game/mode.js', join(dir, 'site', 'game', 'mode.js')); // the builder shares the mode choice
+  // The builder also fills the home page, from the garden's words and sprites.
+  for (const f of ['site/index.html', 'site/game/content.js', 'site/game/sprites.js']) copyFileSync(f, join(dir, f));
   mkdirSync(join(dir, 'content', 'blog', 'notes'), { recursive: true });
   writeFileSync(join(dir, 'content', 'blog', 'a.md'), '---\ntitle: A\n---\nhi\n');
   writeFileSync(join(dir, 'content', 'blog', 'notes', 'b.md'), '---\ntitle: B\ndate: 2026-12-01\nblurb: A teaser.\n---\nhi\n');
@@ -74,6 +75,10 @@ test('build-blog writes posts.json with one entry per post', () => {
     { title: 'B', date: '2026-12-01', url: '/blog/notes/b.html', blurb: 'A teaser.' },
     { title: 'A', date: '', url: '/blog/a.html' },
   ]);
+  const home = readFileSync(join(dir, 'site', 'index.html'), 'utf8');
+  assert.match(home, /<a href="\/blog\/notes\/b\.html">B<\/a>/);
+  assert.match(home, /A teaser\./);
+  assert.doesNotMatch(home, /How do models vote\?<\/a>/, 'posts that are gone leave the page');
 });
 
 test('in the socials room the moth waits at the walkway edge, where the player can reach it', () => {

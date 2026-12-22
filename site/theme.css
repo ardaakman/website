@@ -1,0 +1,99 @@
+/* The look of every page. The colours come from the garden: the page is the soil under the grass,
+   links are the traveller's red scarf, and gold is kept for what is lit up right now. */
+:root {
+  --soil: #13201c;
+  --bed: #1b2d27;
+  --line: #35493f;
+  --cream: #f3ecd6;
+  --sage: #b4c6b0;
+  --scarf: #f58a6e;
+  --lamp: #ffcf6b;
+  --ink: #14181c;
+  --pixel: 'Jersey 15', ui-monospace, monospace;
+  --text: 'Newsreader', Georgia, serif;
+  --stage-w: min(960px, calc(100vw - 40px));
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { background: var(--soil); color-scheme: dark; scroll-behavior: smooth; }
+body {
+  background: var(--soil); color: var(--cream);
+  font: 400 19px/1.6 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { width: var(--stage-w); min-width: min(560px, calc(100vw - 40px)); max-width: 1120px; margin-inline: auto; }
+.home .wrap { max-width: none; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--scarf); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a:hover { color: var(--scarf); }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+::selection { background: var(--scarf); color: var(--ink); }
+h1, h2, h3 { font-family: var(--pixel); font-weight: 400; line-height: 1.1; text-wrap: balance; }
+
+/* ---------- top of every page ---------- */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 28px; padding: 20px 0 16px; font-family: var(--pixel); font-size: 21px; }
+.top a { text-decoration-color: transparent; }
+.top a:hover { text-decoration-color: var(--scarf); }
+/* Where you are now: lit like a lamp. */
+.top a[aria-current] { color: var(--lamp); text-decoration-color: var(--lamp); }
+/* It stays in sight down the page, except on small screens, where it would take too much room. */
+@media (min-width: 721px) and (min-height: 600px) {
+  .top { position: sticky; top: 0; z-index: 5; background: var(--soil); }
+  .part, #stage { scroll-margin-top: 76px !important; }
+}
+.top .name { font-size: 24px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--sage); }
+
+/* ---------- home ---------- */
+.hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 14px 0 20px; }
+.hello h1 { font-size: 56px; line-height: 0.95; }
+.hello p { color: var(--sage); font-size: 20px; }
+.part { display: grid; grid-template-columns: 1fr 3fr; gap: 12px 40px; padding: 44px 0; border-top: 2px solid var(--line); scroll-margin-top: 12px; }
+.part:first-of-type { margin-top: 44px; }
+.part h2 { font-size: 32px; line-height: 1; }
+.part p { max-width: 62ch; }
+.part p + p { margin-top: 14px; }
+.part ul { list-style: none; display: grid; gap: 26px; }
+.part h3 { font-size: 25px; }
+.part li p { color: var(--sage); }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 20px; }
+.row time, .more { font-family: var(--pixel); font-size: 19px; color: var(--sage); }
+.with-icon { display: grid; grid-template-columns: 48px 1fr; gap: 20px; align-items: start; }
+/* The finds sit in the same stone niches as in the burrow under the island. */
+.with-icon { grid-template-columns: 72px 1fr; gap: 24px; }
+.niche { display: grid; place-items: end center; height: 66px; background: #0b1311; border-radius: 34px 34px 0 0; border-bottom: 6px solid #4a4050; }
+.niche svg { width: 48px; height: auto; shape-rendering: crispEdges; }
+.links { display: flex; flex-wrap: wrap; gap: 14px 34px; margin-top: 26px; font-family: var(--pixel); font-size: 22px; }
+.links a { display: inline-flex; align-items: flex-end; gap: 12px; text-decoration-color: transparent; }
+.links a:hover { text-decoration-color: var(--scarf); }
+/* The animals stand on the walkway they mind in the garden. */
+.walk { width: fit-content; max-width: 100%; border-bottom: 8px solid #a8703f; box-shadow: inset 0 -3px 0 #d39a5c; padding: 0 16px 3px; }
+.links svg { height: 36px; width: auto; shape-rendering: crispEdges; }
+@media (max-width: 720px) {
+  .part { grid-template-columns: 1fr; padding: 34px 0; }
+  .hello h1 { font-size: 50px; }
+}
+
+/* ---------- blog ---------- */
+.blog .wrap { width: min(700px, calc(100vw - 40px)); }
+.blog main { padding: 36px 0 90px; }
+.blog h1 { font-size: clamp(42px, 7vw, 58px); margin-bottom: 8px; }
+.garden-back { font-family: var(--pixel); font-size: 19px; color: var(--sage); }
+.crumbs, .post-date, .fs-meta { font-family: var(--pixel); font-size: 19px; color: var(--sage); }
+.crumbs { margin-bottom: 20px; }
+.lede, .empty { color: var(--sage); }
+.lede, .post-date { margin-bottom: 36px; }
+article h2 { font-size: 34px; margin: 40px 0 12px; }
+article h3 { font-size: 27px; margin: 30px 0 8px; }
+article p, article ul, article ol, blockquote, pre { margin-bottom: 20px; }
+article ul, article ol { padding-left: 24px; }
+article li { margin: 6px 0; }
+article img { display: block; max-width: 100%; height: auto; }
+blockquote { border-left: 4px solid var(--line); padding-left: 18px; color: var(--sage); }
+code { font: 0.82em/1.6 ui-monospace, 'SF Mono', Menlo, monospace; background: var(--bed); padding: 2px 5px; }
+pre { background: var(--bed); padding: 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+hr { border: 0; border-top: 2px solid var(--line); margin: 34px 0; }
+.fs-list { list-style: none; border-top: 2px solid var(--line); }
+.fs-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; padding: 14px 0; border-bottom: 2px solid var(--line); }
+.fs-item a { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

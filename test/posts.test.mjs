@@ -11,32 +11,23 @@ test('the "How do models vote?" post is in the blog, with every chart it shows',
   assert.match(md, /x\.com\/arda_akmann\/status\/2117323897792274889/, 'links to the original on X');
 });
 
-test('blog pages wear the game skin exactly where the game runs, picked as the home page does', async () => {
-  const { initialMode } = await import('../site/game/mode.js');
+test('blog pages share the site theme and lead back to the garden', () => {
   for (const file of ['site/blog/how-do-models-vote.html', 'site/blog/index.html']) {
     const html = readFileSync(file, 'utf8');
-    assert.match(html, /<link rel="stylesheet" href="\/game\/blog-fun\.css" \/>/, file);
-    assert.match(html, /<a class="fun-back" href="\/#\/blog">/, file);
-    assert.doesNotMatch(html, /simple mode|fun mode/, `${file}: no mode switch`);
-    const script = html.match(/<script id="mode-skin">([\s\S]*?)<\/script>/)?.[1];
-    assert.ok(script, `${file}: a mode script in the head`);
-    for (const saved of [null, 'game', 'simple']) {
-      for (const touch of [false, true]) {
-        for (const width of [500, 1280]) {
-          for (const reducedMotion of [false, true]) {
-            const classes = new Set();
-            const env = {
-              localStorage: { getItem: () => saved },
-              matchMedia: (q) => ({ matches: q.includes('reduce') ? reducedMotion : touch }),
-              innerWidth: width,
-              document: { documentElement: { classList: { add: (c) => classes.add(c) } } },
-            };
-            new Function(...Object.keys(env), script)(...Object.values(env));
-            const want = initialMode({ saved, touch, width, reducedMotion }) === 'game';
-            assert.equal(classes.has('fun'), want, `${file} ${JSON.stringify({ saved, touch, width, reducedMotion })}`);
-          }
-        }
-      }
-    }
+    assert.match(html, /<link rel="stylesheet" href="\/theme\.css" \/>/, file);
+    assert.match(html, /<a class="garden-back" href="\/#\/blog">/, file);
   }
+});
+
+test('the home page carries the same words as the garden, and every post', async () => {
+  const { content } = await import('../site/game/content.js');
+  const html = readFileSync('site/index.html', 'utf8');
+  const posts = JSON.parse(readFileSync('site/blog/posts.json', 'utf8'));
+  const words = [
+    content.bio[0], content.bio[1], content.bio[3],
+    ...content.projects.flatMap((p) => [p.name, p.blurb, p.url, p.source]),
+    ...content.interests.flatMap((i) => [i.name, i.text]),
+    ...content.links.map((l) => l.url), ...posts.flatMap((p) => [p.title, p.url]),
+  ];
+  for (const w of words) assert.ok(html.includes(w), `not on the home page (run npm run build): ${w}`);
 });

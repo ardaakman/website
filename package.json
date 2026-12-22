@@ -1,6 +1,6 @@
 {
   "name": "arda-website",
-  "description": "Arda Akman \u2014 personal site (static, with a markdown blog and a pixel platformer homepage)",
+  "description": "Arda Akman \u2014 personal site (static, with a markdown blog and a walkable pixel garden on the homepage)",
   "version": "3.0.0",
   "author": "Arda Akman",
   "license": "MIT",
@@ -9,7 +9,8 @@
     "build": "node build-blog.js",
     "test": "node --test test/*.test.mjs",
     "smoke": "playwright test",
-    "dev": "node scripts/serve.mjs"
+    "dev": "node scripts/serve.mjs",
+    "poster": "node scripts/poster.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

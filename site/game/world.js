@@ -48,6 +48,12 @@ export function triggerFor(thing, event) {
   return RULES[thing.kind]?.[event] ?? null;
 }
 
+// What a click on a thing does: the same as its key.
+export function clickFor(thing) {
+  if (thing.to) return 'travel';
+  return Object.values(RULES[thing.kind] ?? {})[0] ?? null;
+}
+
 // Returns a function that lets each key through at most once per cooldown.
 export function createGate(cooldownMs = 800, now = () => performance.now()) {
   const last = new Map();

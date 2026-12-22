@@ -68,9 +68,12 @@ test('content keeps the three links from the old page', () => {
   ]);
 });
 
-test('content keeps the bio and projects from the old page', () => {
-  assert.equal(content.bio[0], 'I build backend systems, infrastructure, and developer tooling.');
+test('content has the four parts of the bio, and the projects', () => {
+  assert.equal(content.bio[0], 'I work on infrastructure, backend systems, and harness engineering.');
   assert.equal(content.bio.length, 4);
+  assert.match(content.bio[1], /Delve/);
+  assert.match(content.bio[1], /interned at .*Sigma Computing/);
+  assert.doesNotMatch(JSON.stringify(content), /Thunder/);
   assert.equal(content.projects[0].url, 'https://sf-court-map.netlify.app');
 });
 
@@ -91,4 +94,11 @@ test('a strike reaches bugs on the ground from the ground and from a low jump', 
   const crystal = { x: 104, y: 86, w: 10, h: 18 };
   assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y }, 1, true), crystal), false);
   assert.equal(overlaps(strikeBox({ x: 100, y: GROUND_Y - 30 }, 1, false), crystal), true);
+});
+
+test('a click does what the key does, for everything that answers a key', async () => {
+  const { clickFor } = await import('../site/game/world.js');
+  assert.equal(clickFor({ kind: 'door', to: 'about' }), 'travel');
+  assert.equal(clickFor({ kind: 'stele' }), 'post');
+  assert.equal(clickFor({ kind: 'bush' }), null);
 });

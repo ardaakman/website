@@ -5,6 +5,7 @@ const panel = () => document.getElementById('panel');
 let onCloseCb = null;
 let chat = null; // the choices on show, if the box is a chat
 let onChoiceCb = null;
+const mouse = { x: -1, y: -1 }; // where the mouse was last seen
 
 // Wrap each word of the text nodes in a span that fades in after the one before.
 function typewriter(root) {
@@ -14,7 +15,9 @@ function typewriter(root) {
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
     const frag = document.createDocumentFragment();
-    for (const part of node.textContent.split(/(\s+)/)) {
+    // A link stays in one piece, so its underline does too.
+    const parts = node.parentElement.closest('a') ? [node.textContent] : node.textContent.split(/(\s+)/);
+    for (const part of parts) {
       if (!part) continue;
       if (/^\s+$/.test(part)) { frag.append(part); continue; }
       const span = document.createElement('span');
@@ -60,7 +63,12 @@ function renderChoices() {
     b.className = `choice${i === chat.sel ? ' sel' : ''}${chat.picked.includes(i) ? ' asked' : ''}`;
     b.innerHTML = `<span class="num">${i + 1}</span>${ch.label}`;
     b.addEventListener('click', (e) => { e.stopPropagation(); choose(i); });
-    b.addEventListener('mouseenter', () => { chat.sel = i; showSel(); });
+    // Only a mouse that really moves picks: the box can open under a still one.
+    b.addEventListener('mousemove', (e) => {
+      if (e.clientX === mouse.x && e.clientY === mouse.y) return;
+      chat.sel = i;
+      showSel();
+    });
     li.append(b);
     list.append(li);
   });
@@ -111,6 +119,10 @@ export function wirePanel() {
     e.preventDefault();
     showSel();
   });
+  for (const type of ['mousemove', 'mousedown']) {
+    document.addEventListener(type, (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  }
+  p.querySelector('#panel-close').addEventListener('click', closePanel);
   p.addEventListener('click', (e) => {
     if (e.target === p) closePanel();
     else p.classList.add('done');

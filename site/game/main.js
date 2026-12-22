@@ -1,58 +1,35 @@
-// Game homepage: boot, routing between rooms, the player, and every interaction.
-import { initialMode } from './mode.js';
-
-// Loading screen: the bar moves one step per part loaded (13 modules, the blog list, the sprites).
-const LOAD_STEPS = 15;
-const LOAD_MIN_MS = 700; // long enough to read, so it never just flickers
-const LOAD_GIVE_UP_MS = 15000;
+// The garden on the home page: boot, routing between rooms, the player, and every interaction.
+// The page around it is plain HTML with the same content, so nothing here is needed to read the site.
+const GIVE_UP_MS = 15000;
 const POSTS_TIMEOUT_MS = 4000;
-let gameShown = false; // set once the first room is ready
-const loadStart = performance.now();
-let loaded = 0;
-function loadStep(value) {
-  loaded += 1;
-  const fill = document.getElementById('loading-fill');
-  if (fill) fill.style.width = `${Math.min(100, Math.round((loaded / LOAD_STEPS) * 10) * 10)}%`;
-  return value;
-}
-// Starts the fade-out once; resolves when the fade starts, so play can wait until the game shows.
-let loadingGone = null;
-function hideLoading() {
-  gameShown = true;
-  const el = document.getElementById('loading');
-  if (!el) return Promise.resolve();
-  loadingGone ??= new Promise((res) => {
-    const left = Math.max(0, LOAD_MIN_MS - (performance.now() - loadStart));
-    setTimeout(() => {
-      el.classList.add('done');
-      setTimeout(() => { el.hidden = true; }, 500);
-      res();
-    }, left);
-  });
-  return loadingGone;
-}
+const stage = document.getElementById('stage');
+const loading = document.getElementById('loading');
+import { enterRoom } from './here.js';
 
-const mode = initialMode({
-  touch: matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches,
-  width: innerWidth,
-});
+// A visit straight to a room starts dark and fades in.
+if (document.documentElement.classList.contains('to-room')) document.getElementById('fade').classList.add('on');
+let shown = false; // set once the first room is ready
 
-if (mode === 'simple') {
-  location.replace(`/simple.html${location.hash}`);
-} else {
-  // Show the page (with the loading screen on top) right away.
-  document.body.classList.add('ready');
-  // If any part of the game fails to load, or loading takes too long, show the simple page
-  // instead of a blank page or an endless loading screen.
-  const toSimple = () => { if (!gameShown) location.replace('/simple.html'); };
-  setTimeout(toSimple, LOAD_GIVE_UP_MS);
-  addEventListener('error', toSimple);
-  addEventListener('unhandledrejection', toSimple);
-  boot().catch(toSimple);
+// The still picture stays up until the first room is ready. If the game cannot run, it stays for good.
+function showGame() {
+  shown = true;
+  stage.classList.remove('failed');
+  stage.classList.add('live');
+  loading.classList.add('done');
+  loading.hidden = true;
 }
+const giveUp = () => {
+  if (shown) return;
+  stage.classList.add('failed');
+  loading.hidden = true;
+};
+setTimeout(giveUp, GIVE_UP_MS);
+addEventListener('error', giveUp);
+addEventListener('unhandledrejection', giveUp);
+boot().catch(giveUp);
 
 async function boot() {
-  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib, villagers, { chatFor }] = await Promise.all([
+  const [{ default: kaplay }, pixels, sprites, world, rooms, { content }, panel, scenery, critterLib, movement, secrets, audioLib, villagers, { chatFor }, { Z, laneFor, laneZ }, { paintGlow }] = await Promise.all([
     import('../vendor/kaplay.mjs'),
     import('./pixels.js'),
     import('./sprites.js'),
@@ -67,20 +44,25 @@ async function boot() {
     import('./audio.js'),
     import('./villagers.js'),
     import('./chats.js'),
-  ].map((p) => p.then(loadStep)));
+    import('./layers.js'),
+    import('./paint.js'),
+  ]);
   const { stripFrames, parsePixelMap } = pixels;
   const { SPRITES, PALETTE } = sprites;
-  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, createGate, canMove, overlaps, strikeBox } = world;
+  const { THINGS, W, H, GROUND_Y, CEILING_Y, SPAWN, triggerFor, clickFor, createGate, canMove, overlaps, strikeBox } = world;
   const EDGE = 6; // how far the side walls stand inside the room
   const { makeCritter, stepCritter, hitCritter, CRITTER, critterSprite } = critterLib;
   const { makeVillager, stepVillager, CREATURE_SPEED } = villagers;
   const { parseRoute, hashFor, roomLayout, groundSegments, returnSpot, SOCIALS_EDGE, POND, ISLAND, HUB_WIDTH } = rooms;
   const { MOVE, runSpeed, gravityScale, createJump, tickJump, pressJump, takeJump, followCamera, jumpSpeed } = movement;
-  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawHole, addBurrow, drawBush, drawBubble, WATER_LINE } = secrets;
+  const { addWater, addFish, splashRing, addJetty, drawBoat, addShore, drawPit, drawPitFront, addBurrow, drawBush, drawBubble, WATER_LINE } = secrets;
   const { openPanel, closePanel, isPanelOpen, wirePanel } = panel;
-  const { addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING, gateOpeningTop } = scenery;
+  const { evening, addCave, addAtmosphere, archMap, doorMap, DOOR_OPENING, gateOpeningTop, loadPixels, drawGlow, drawShadow } = scenery;
+  const BUSH = evening() ? ['#26384a', '#35514f', '#4d6b4e', '#8a9f55'] : ['#1f5546', '#2d6e4a', '#3f8a4c', '#6cb35a']; // nearer than the garden's own bushes, so brighter
 
   const canvas = document.getElementById('game');
+  const labels = document.getElementById('labels');
+  const backLink = document.getElementById('back');
   const fade = document.getElementById('fade');
   const hint = document.getElementById('hint');
   const tipEl = document.getElementById('tip');
@@ -88,10 +70,10 @@ async function boot() {
   const store = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; } return value; };
   let tip = store('taught') === '1' ? null : 'walk';
   let tipFrom = null;
-  const title = document.getElementById('title');
+  const touch = matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; // no keys to teach
 
-  // ---------- sound: on unless muted before; it starts with the first key press or click ----------
-  const sound = audioLib.createAudio({ muted: store('sound') === 'off' });
+  // ---------- sound: off until asked for, then remembered; it starts with the first key press or click ----------
+  const sound = audioLib.createAudio({ muted: store('sound') !== 'on' });
   const soundBtn = document.getElementById('sound-toggle');
   const showSound = () => { soundBtn.textContent = sound.on ? 'sound on' : 'sound off'; soundBtn.setAttribute('aria-pressed', String(sound.on)); };
   showSound();
@@ -101,41 +83,46 @@ async function boot() {
     if (sound.on) sound.play('blip');
     store('sound', sound.on ? 'on' : 'off');
     showSound();
-    canvas.focus();
+    focusGame();
   });
-  addEventListener('keydown', () => sound.start());
-  addEventListener('pointerdown', () => sound.start());
+  // Only touching the garden starts the sound; reading the page stays silent.
+  stage.addEventListener('keydown', () => sound.start());
+  stage.addEventListener('pointerdown', () => sound.start());
 
   wirePanel();
 
-  // ---------- canvas size: largest whole-number scale that fits ----------
+  // ---------- canvas size: see fit.js ----------
   let scale = 1;
+  let shownW = W; // screen pixels of the picture on show; less than the whole of it on a phone
+  let pan = 0; // how far the picture is pushed left there, to keep the traveller in sight
   function fit() {
-    scale = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+    ({ scale, width: shownW } = window.fitStage());
     canvas.style.width = `${W * scale}px`;
     canvas.style.height = `${H * scale}px`;
   }
 
+  // The engine swallows Tab and every touch on the canvas. The page needs both: Tab to move on to
+  // the next link, touch to scroll.
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+    stage.addEventListener(type, (e) => { if (e.target === canvas) e.stopPropagation(); }, { capture: true, passive: true });
+  }
+  stage.addEventListener('keydown', (e) => { if (e.key === 'Tab') e.stopPropagation(); }, { capture: true });
+
   const k = kaplay({
     canvas, width: W, height: H, scale: 1, pixelDensity: 1, crisp: true,
-    background: [15, 47, 46], global: false, debug: false, focus: true, maxFPS: 60,
+    background: [15, 47, 46], global: false, debug: false, focus: false, maxFPS: 60,
   });
   fit();
   addEventListener('resize', fit);
 
   // ---------- sprites from pixel maps ----------
-  function toCanvas({ w, h, data }) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0);
-    return c;
+  for (const [name, sp] of Object.entries(SPRITES)) {
+    loadPixels(k, name, stripFrames(sp.frames, PALETTE), { sliceX: sp.frames.length, anims: sp.anims || {} });
   }
-  for (const [name, s] of Object.entries(SPRITES)) {
-    k.loadSprite(name, toCanvas(stripFrames(s.frames, PALETTE)), { sliceX: s.frames.length, anims: s.anims || {} });
-  }
-  const arch = archMap();
-  k.loadSprite('arch', toCanvas(parsePixelMap(arch, PALETTE)));
-  k.loadSprite('stumpdoor', toCanvas(parsePixelMap(doorMap(), PALETTE)));
+  loadPixels(k, 'arch', parsePixelMap(archMap(), PALETTE));
+  loadPixels(k, 'stumpdoor', parsePixelMap(doorMap(), PALETTE));
+  loadPixels(k, 'glow', paintGlow());
+  loadPixels(k, 'glow-big', paintGlow(104));
 
   // ---------- shared state ----------
   const state = { panelOpen: false, transitioning: false };
@@ -152,7 +139,6 @@ async function boot() {
     const list = r.ok ? await r.json() : [];
     if (Array.isArray(list)) posts = list.filter((p) => p && typeof p.title === 'string' && typeof p.url === 'string');
   } catch { /* no posts file: the blog room shows its empty engraving */ }
-  loadStep();
 
   const col = (h) => k.Color.fromHex(h);
   const ABOUT_TITLES = ['what i do', "where i've been", 'what i like', 'reach out'];
@@ -165,6 +151,22 @@ async function boot() {
       return url;
     } catch { return null; }
   }
+
+  // The garden takes the arrow keys only while most of it is on screen; past it, they scroll the page.
+  let inView = true;
+  function focusGame() { if (inView && !isPanelOpen()) canvas.focus({ preventScroll: true }); }
+  // Out of view, the garden stops: no work, no sound.
+  function wake(on) {
+    k.debug.paused = !on;
+    if (!on) sound.ambience({ waves: 0, birds: 0 });
+  }
+  new IntersectionObserver((entries) => {
+    const e = entries.at(-1); // several can arrive at once: only the newest is true now
+    inView = e.intersectionRatio > 0.45;
+    if (!inView && document.activeElement === canvas) canvas.blur();
+    wake(e.isIntersecting);
+  }, { threshold: [0, 0.45, 0.5] }).observe(stage);
+  let pointer = null; // what a click does in the room on show
 
   function setFade(on) {
     fade.classList.toggle('on', on);
@@ -182,7 +184,10 @@ async function boot() {
   let sceneToken = 0;
 
   // An address that names no room shows the hub, so say so in the address bar too.
+  // The page's own section links (#work, #writing) are not rooms: leave those alone.
+  const isSection = () => /^#[a-z]/.test(location.hash) && !!document.getElementById(location.hash.slice(1));
   function tidyHash() {
+    if (isSection()) return G.room ?? 'hub';
     const room = parseRoute(location.hash);
     if (location.hash !== hashFor(room) && !(room === 'hub' && location.hash === '')) {
       history.replaceState(null, '', hashFor(room));
@@ -193,6 +198,8 @@ async function boot() {
   async function route() {
     const room = tidyHash();
     if (room === G.room && G.ready) return;
+    stage.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    wake(true); // the engine changes rooms only while it runs
     sceneToken += 1;
     G.ready = false;
     state.transitioning = true;
@@ -210,7 +217,8 @@ async function boot() {
     G.moving = true;
     state.transitioning = true;
     state.panelOpen = false;
-    title.textContent = room === 'hub' ? 'arda akman' : `arda akman · ${room}`;
+    enterRoom(room);
+    backLink.hidden = room === 'hub';
 
     // Things in this room. In a room, the first thing is the way back to the hub.
     let width = W;
@@ -248,7 +256,7 @@ async function boot() {
       addJetty(k, { x0: POND.jettyStart, x1: POND.jettyEnd });
       addFish(k, { x0: POND.jettyEnd + 4, x1: POND.boatX + 4, onPlop: () => sound.play('plop') });
     }
-    if (!burrow) addAtmosphere(k, { width, seed: room, petals: !island });
+    if (!burrow) addAtmosphere(k, { width, seed: room, petals: !island, misty: !island });
 
     // Solid floor and side walls.
     const solid = (x, y, w, h) => k.add([k.rect(w, h), k.pos(x, y), k.area(), k.body({ isStatic: true }), k.opacity(0)]);
@@ -263,7 +271,7 @@ async function boot() {
     } else {
       solid(SOCIALS_EDGE, GROUND_Y, width - SOCIALS_EDGE + 20, 40);
       solid(SOCIALS_EDGE - 4, 0, 4, H); // railing at the walkway edge
-      k.add([k.z(-3), {
+      k.add([k.z(Z.prop), {
         draw() {
           k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 2, GROUND_Y - 12), width: 2, height: 18, color: col('#6e4527') });
           k.drawRect({ pos: k.vec2(SOCIALS_EDGE - 2, GROUND_Y - 12), width: 1, height: 18, color: col('#a8703f') });
@@ -279,6 +287,7 @@ async function boot() {
 
     // ---------- things: drawing and per-thing objects ----------
     const objs = {};
+    const wanderers = [];
     for (const t of things) {
       const cx = t.x + t.w / 2;
       if (t.person || t.creature) {
@@ -294,15 +303,18 @@ async function boot() {
           else if (f.x >= home) hi = Math.min(hi, f.x - 2);
         }
         objs[t.id] = makeVillager(home, { minX: lo + 10, maxX: hi - 10, ...(t.creature ? { speed: CREATURE_SPEED[t.creature] } : {}) });
+        objs[t.id].lane = laneFor(wanderers.length);
+        wanderers.push(objs[t.id]);
       }
       if (t.person) {
         // They hop a little when you talk.
         const v = objs[t.id];
-        const who = k.add([k.sprite(`person-${t.person}`, { anim: 'idle' }), k.pos(v.x, GROUND_Y), k.anchor('bot'), k.z(-6)]);
+        const who = k.add([k.sprite(`person-${t.person}`, { anim: 'idle' }), k.pos(v.x, GROUND_Y), k.anchor('bot'), k.z(laneZ(v.lane))]);
+        k.add([k.z(laneZ(v.lane) - 0.5), { draw() { drawShadow(k, v.x, 11, { lane: v.lane }); } }]);
         who.onUpdate(() => {
-          if (!state.transitioning && !state.panelOpen) stepVillager(v, k.dt(), player.pos.x);
+          if (!state.transitioning && !state.panelOpen) stepVillager(v, k.dt(), player.pos.x, Math.random, wanderers);
           t.x = v.x - t.w / 2;
-          who.pos = k.vec2(Math.round(v.x), GROUND_Y - Math.round(Math.sin(v.hop * Math.PI) * 4));
+          who.pos = k.vec2(Math.round(v.x), GROUND_Y + v.lane - Math.round(Math.sin(v.hop * Math.PI) * 4));
           who.flipX = v.dir < 0;
           const anim = v.walking ? 'walk' : 'idle';
           if (who.getCurAnim()?.name !== anim) who.play(anim);
@@ -314,16 +326,17 @@ async function boot() {
         const sprite = `creature-${t.creature}`;
         const seed = t.x * 0.37;
         const stride = t.creature === 'frog' ? 4 : 1;
-        k.add([k.z(-6), {
+        k.add([k.z(laneZ(o.lane)), {
           update() {
-            if (!state.transitioning && !state.panelOpen) stepVillager(o, k.dt(), player.pos.x);
+            if (!state.transitioning && !state.panelOpen) stepVillager(o, k.dt(), player.pos.x, Math.random, wanderers);
             t.x = o.x - t.w / 2;
           },
           draw() {
             const x = Math.round(o.x);
             const blink = (k.time() + seed) % 3.4 < 0.16 ? 1 : 0;
             const bob = o.walking ? -Math.round(Math.abs(Math.sin(k.time() * 8 + seed)) * stride) : Math.min(0, Math.round(Math.sin(k.time() * 2.4 + seed)));
-            const y = GROUND_Y - Math.round(Math.sin(o.hop * Math.PI) * 6) + (o.hop ? 0 : bob);
+            const y = GROUND_Y + o.lane - Math.round(Math.sin(o.hop * Math.PI) * 6) + (o.hop ? 0 : bob);
+            drawShadow(k, x, 12, { lane: o.lane });
             k.drawSprite({ sprite, frame: blink, pos: k.vec2(x, y), anchor: 'bot', flipX: o.dir < 0 });
             if (t.link) drawBubble(k, t.link, k.vec2(x, y - k.getSprite(sprite).data.height - 3));
           },
@@ -332,20 +345,20 @@ async function boot() {
         // Back leaves behind the traveller, front leaves over them.
         const o = { rustle: 0 };
         objs[t.id] = o;
-        k.add([k.z(-7), {
+        k.add([k.z(Z.prop), {
           update() { o.rustle = Math.max(0, o.rustle - k.dt() * 2); },
           draw() {
-            drawBush(k, t, { rustle: o.rustle, seed: room });
+            drawBush(k, t, { rustle: o.rustle, colors: BUSH });
           },
         }]);
-        k.add([k.z(11), { draw() { drawBush(k, t, { rustle: o.rustle, front: true, seed: room + 'front' }); } }]);
+        k.add([k.z(Z.bushFront), { draw() { drawBush(k, t, { rustle: o.rustle, front: true, colors: BUSH }); } }]);
       } else if (t.kind === 'lift') {
         const l = { y: t.y };
         objs[t.id] = l;
-        k.add([k.z(-3), {
+        k.add([k.z(Z.lift), {
           draw() {
             for (const dx of [3, t.w - 4]) {
-              for (let y = CEILING_Y - 8; y < l.y; y += 3) k.drawRect({ pos: k.vec2(t.x + dx, y), width: 1, height: 2, color: col('#a8703f') });
+              for (let y = CEILING_Y - 8; y < l.y; y += 3) k.drawRect({ pos: k.vec2(t.x + dx, y), width: 1, height: 2, color: col('#6e4527') });
             }
             k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 4, color: col('#a8703f') });
             k.drawRect({ pos: k.vec2(t.x, l.y), width: t.w, height: 1, color: col('#d39a5c') });
@@ -355,8 +368,8 @@ async function boot() {
       } else if (t.kind === 'gate') {
         const g = { open: 0 };
         objs[t.id] = g;
-        k.add([k.sprite('arch'), k.pos(t.x, t.y), k.z(-7)]);
-        k.add([k.z(-6), {
+        k.add([k.sprite('arch'), k.pos(t.x, t.y), k.z(Z.prop)]);
+        k.add([k.z(Z.propFront), {
           draw() {
             // Warm light inside the opening, and bars that rise as the gate opens. Each column
             // starts at the opening's own top, so nothing covers the curved stone.
@@ -376,8 +389,8 @@ async function boot() {
       } else if (t.kind === 'door') {
         const g = { open: 0 };
         objs[t.id] = g;
-        k.add([k.sprite('stumpdoor'), k.pos(t.x, t.y), k.z(-7)]);
-        k.add([k.z(-6), {
+        k.add([k.sprite('stumpdoor'), k.pos(t.x, t.y), k.z(Z.prop)]);
+        k.add([k.z(Z.propFront), {
           draw() {
             const o = DOOR_OPENING;
             k.drawRect({ pos: k.vec2(t.x + o.x, t.y + o.top), width: o.w, height: t.h - o.top, color: col('#fff3b0'), opacity: g.open * 0.16 });
@@ -399,19 +412,19 @@ async function boot() {
         const m = { pos: home.clone(), home, busy: false, back: null };
         objs[t.id] = m;
         G.moth = m;
-        k.add([k.z(9), {
+        k.add([k.z(Z.moth), {
           draw() {
             const tt = k.time();
             if (!m.busy) m.pos = m.home.add(Math.sin(tt * 0.9) * 3, Math.sin(tt * 2.1) * 2);
             const frame = Math.floor(tt * (m.busy ? 14 : 6)) % 4;
             const at = k.vec2(Math.round(m.pos.x), Math.round(m.pos.y));
-            k.drawCircle({ pos: at, radius: 16, color: col('#c8f5c0'), opacity: 0.12 + 0.05 * Math.sin(tt * 3) });
+            drawGlow(k, at, 24, '#e6ffd8', 0.5 + 0.1 * Math.sin(tt * 3));
             k.drawSprite({ sprite: 'moth', frame, pos: at, anchor: 'center' });
           },
         }]);
       } else if (t.kind === 'bench' && t.hammock) {
         // A hammock slung between two posts on the island.
-        k.add([k.z(-6), {
+        k.add([k.z(Z.prop), {
           draw() {
             for (const px of [t.x - 6, t.x + t.w + 4]) k.drawRect({ pos: k.vec2(px, GROUND_Y - 22), width: 2, height: 22, color: col('#6e4527') });
             const sway = Math.sin(k.time() * 1.2) * 1.5;
@@ -424,7 +437,7 @@ async function boot() {
         }]);
         objs[t.id] = {};
       } else if (t.kind === 'bench') {
-        k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(-6)]);
+        k.add([k.sprite('bench'), k.pos(t.x, t.y), k.z(Z.prop)]);
         objs[t.id] = {};
       } else if (t.kind === 'boat') {
         // Moored facing out to sea; `x` moves when it sails, the collider stays at the mooring.
@@ -432,19 +445,22 @@ async function boot() {
         const o = { x: t.x, bob: 0, dir: rest, rest, sail: 0 };
         o.body = solid(t.x, t.y, t.w, 4);
         objs[t.id] = o;
-        k.add([k.z(-1.5), {
+        k.add([k.z(Z.boat), {
           update() { o.bob = Math.round(Math.sin(k.time() * 2 + t.x) * 0.8); },
           draw() { drawBoat(k, { x: o.x, y: t.y + o.bob, w: t.w, dir: o.dir, sail: o.sail }); },
         }]);
       } else if (t.kind === 'hole') {
         // On the island, the pit and the shovel; in the burrow, the roof hole is part of the scenery.
         objs[t.id] = {};
-        if (!t.back) k.add([k.z(8.5), { draw() { drawHole(k, t); } }]); // in front of the crabs
+        if (!t.back) {
+          k.add([k.z(Z.hole), { draw() { drawPit(k, t); } }]); // in front of the crabs
+          k.add([k.z(Z.holeFront), { draw() { drawPitFront(k, t); } }]);
+        }
       } else if (t.kind === 'interest') {
         // A find in a niche carved in the wall: a dark arched hollow, a stone shelf, a faint glow.
         objs[t.id] = { hop: 0 };
         const o = objs[t.id];
-        k.add([k.z(-8), {
+        k.add([k.z(Z.niche), {
           draw() {
             const cx = t.x + t.w / 2;
             const shelf = t.y + t.h;
@@ -452,20 +468,20 @@ async function boot() {
             const lift = Math.round(Math.sin(o.hop * Math.PI) * 4);
             k.drawCircle({ pos: k.vec2(cx, shelf - 11), radius: 10, color: col('#050307') });
             k.drawRect({ pos: k.vec2(cx - 10, shelf - 11), width: 20, height: 11, color: col('#050307') });
-            k.drawCircle({ pos: k.vec2(cx, shelf - 7), radius: 9, color: col('#ffe9a8'), opacity: glow });
+            drawGlow(k, k.vec2(cx, shelf - 7), 13, '#ffe9a8', glow * 4);
             k.drawSprite({ sprite: `find-${t.item.icon}`, pos: k.vec2(cx, shelf - lift), anchor: 'bot' });
             k.drawRect({ pos: k.vec2(cx - 12, shelf), width: 24, height: 3, color: col('#4a4050') });
             k.drawRect({ pos: k.vec2(cx - 12, shelf), width: 24, height: 1, color: col('#6a6070') });
           },
         }]);
       } else if (t.kind === 'shrine') {
-        k.add([k.z(-6), {
+        k.add([k.z(Z.prop), {
           draw() {
             const bob = Math.sin(k.time() * 1.8 + t.x) * 2;
             k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 18, height: 12, color: col('#647a66') });
             k.drawRect({ pos: k.vec2(cx - 11, GROUND_Y - 14), width: 22, height: 3, color: col('#7fd16a') });
             k.drawRect({ pos: k.vec2(cx - 9, GROUND_Y - 12), width: 1, height: 12, color: col('#8fa38a') });
-            k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 12, color: col('#ffe9a8'), opacity: 0.14 });
+            drawGlow(k, k.vec2(cx, GROUND_Y - 26 + bob), 20, '#ffe9a8', 0.6);
             k.drawCircle({ pos: k.vec2(cx, GROUND_Y - 26 + bob), radius: 4, color: col('#ffcf6b') });
             k.drawCircle({ pos: k.vec2(cx - 1, GROUND_Y - 27 + bob), radius: 2, color: col('#fff6d6') });
           },
@@ -473,7 +489,7 @@ async function boot() {
         objs[t.id] = {};
       } else if (t.kind === 'engraving') {
         // A wooden notice board on two posts, with nothing pinned to it yet.
-        k.add([k.z(-6), {
+        k.add([k.z(Z.prop), {
           draw() {
             const top = t.y - 4;
             const bh = 26;
@@ -503,21 +519,20 @@ async function boot() {
     const lanterns = island || burrow ? [] : room === 'hub' ? [84, 210, 330, 440] : Array.from({ length: Math.ceil(width / 140) }, (_, i) => 70 + i * 140);
     for (const lx of lanterns) {
       const len = 22 + (lx % 17);
-      const l = k.add([k.sprite('lantern'), k.pos(lx, CEILING_Y - 9), k.anchor('top'), k.rotate(0), k.z(-9)]);
+      const l = k.add([k.sprite('lantern'), k.pos(lx, CEILING_Y - 9), k.anchor('top'), k.rotate(0), k.z(Z.hanging + 1)]);
       const phase = lx * 0.1;
       l.onUpdate(() => {
         l.angle = Math.sin(k.time() * 1.1 + phase) * 7;
         if (Math.random() < 0.06) l.frame = l.frame ? 0 : 1;
       });
-      k.add([k.z(-9), {
+      k.add([k.z(Z.hanging), {
         draw() {
           const a = (l.angle * Math.PI) / 180;
           const end = k.vec2(lx - Math.sin(a) * len, CEILING_Y - 9 + Math.cos(a) * len);
           k.drawLine({ p1: k.vec2(lx, CEILING_Y - 9), p2: end, width: 1, color: col('#6e4527') });
           l.pos = end;
           const fl = 1 + Math.sin(k.time() * 13 + phase) * 0.08 + (l.frame ? -0.1 : 0);
-          k.drawCircle({ pos: end.add(0, 5), radius: 14 * fl, color: col('#f2c46b'), opacity: 0.07 });
-          k.drawCircle({ pos: end.add(0, 5), radius: 6 * fl, color: col('#f2c46b'), opacity: 0.1 });
+          drawGlow(k, end.add(0, 5), 24 * fl, '#ffcf6b', 0.55);
         },
       }]);
     }
@@ -541,7 +556,7 @@ async function boot() {
       things.push(spot);
       objs[spot.id] = wolf;
       G.wolf = wolf;
-      k.add([k.z(7), {
+      k.add([k.z(laneZ(2) + 1), {
         update() {
           if (!state.transitioning && !state.panelOpen) stepVillager(wolf, k.dt(), player.pos.x);
           spot.x = wolf.x - spot.w / 2;
@@ -549,11 +564,12 @@ async function boot() {
         draw() {
           const frame = wolf.walking ? Math.floor(k.time() * 8) % 2 : 0;
           const hop = Math.round(Math.sin(wolf.hop * Math.PI) * 4);
-          k.drawSprite({ sprite: 'wolf', frame, pos: k.vec2(Math.round(wolf.x), GROUND_Y - hop), anchor: 'bot', flipX: wolf.dir < 0 });
+          drawShadow(k, wolf.x, 18, { lane: 2, height: hop });
+          k.drawSprite({ sprite: 'wolf', frame, pos: k.vec2(Math.round(wolf.x), GROUND_Y + 2 - hop), anchor: 'bot', flipX: wolf.dir < 0 });
         },
       }]);
     }
-    k.add([k.z(8), {
+    k.add([k.z(Z.critter), {
       update() {
         for (const c of critters) {
           const wasDead = c.dead;
@@ -567,7 +583,8 @@ async function boot() {
           const flinching = c.flinchFor > 0;
           const frame = flinching && Math.floor(k.time() * 24) % 2 === 0 ? 2 : Math.floor(k.time() * 6 + c.x * 0.1) % 2;
           const hop = flinching ? -Math.sin((c.flinchFor / CRITTER.flinch) * Math.PI) * 3 : 0;
-          k.drawSprite({ sprite: critterSprite(room), frame, pos: k.vec2(Math.round(c.x), GROUND_Y + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
+          drawShadow(k, c.x, 7, { lane: 3 });
+          k.drawSprite({ sprite: critterSprite(room), frame, pos: k.vec2(Math.round(c.x), GROUND_Y + 3 + Math.round(hop)), anchor: 'bot', flipX: c.dir < 0 });
         }
       },
     }]);
@@ -589,32 +606,41 @@ async function boot() {
       k.body({ jumpForce: MOVE.jumpV }),
       k.scale(1),
       k.opacity(1),
-      k.z(10),
+      k.z(Z.player),
     ]);
     k.setGravity(MOVE.gravity);
+    k.add([k.z(Z.player - 1), {
+      draw() {
+        if (player.hidden || sitting || (pond && player.pos.x > POND.jettyEnd)) return;
+        drawShadow(k, player.pos.x, 11, { height: GROUND_Y - player.pos.y });
+      },
+    }]);
     let vx = 0; // sideways speed, eased by movement.js
     const jump = createJump(); // coyote time and the jump buffer
     const cam = { x: W / 2, f: W / 2, ahead: 0 };
     followCamera(cam, { x: spawn.x, facing: 1, width, dt: 10, screens: room === 'hub' }); // start where the traveller is
+    G.cam = cam.x;
+    k.setCamPos(cam.x, H / 2);
     let stepT = 0;
     let bushT = 0; // time since the last rustle while pushing through the bush
     let facing = back?.facing ?? 1;
     let strikeT = 0;
     let strikeCooldown = 0;
     let sitting = false;
+    let auto = null; // where a click sent the traveller: { x } or { t }, a thing to use on arrival
 
     const color = (h) => k.color(col(h));
     function puff(pos, n, { spread = 30, up = 12, life = 0.45, c = '#9bc48a' } = {}) {
       for (let i = 0; i < n; i++) {
         const vel = k.vec2((Math.random() - 0.5) * spread * 2, -Math.random() * up);
-        k.add([k.rect(1, 1), k.pos(pos), color(c), k.opacity(0.9), k.lifespan(life, { fade: life * 0.6 }), k.z(11), {
+        k.add([k.rect(1, 1), k.pos(pos), color(c), k.opacity(0.9), k.lifespan(life, { fade: life * 0.6 }), k.z(Z.effect), {
           update() { this.pos = this.pos.add(vel.scale(k.dt())); vel.y += 20 * k.dt(); },
         }]);
       }
     }
     function ring(pos, c = '#fff3c4') {
       const r = { v: 2, o: 0.8 };
-      const o = k.add([k.z(9), { draw() { k.drawCircle({ pos, radius: r.v, fill: false, outline: { width: 1, color: col(c) }, opacity: r.o }); } }]);
+      const o = k.add([k.z(Z.effect), { draw() { k.drawCircle({ pos, radius: r.v, fill: false, outline: { width: 1, color: col(c) }, opacity: r.o }); } }]);
       k.tween(0, 1, 0.8, (p) => { r.v = 2 + p * 26; r.o = 0.8 * (1 - p); }, k.easings.easeOutQuad).onEnd(() => o.destroy());
     }
 
@@ -639,7 +665,7 @@ async function boot() {
       sound.play('jump');
     }
     const JUMP_KEYS = ['space', 'z', 'k'];
-    const jumpHeld = () => JUMP_KEYS.some((key) => k.isKeyDown(key)) || k.isKeyDown('up') || k.isKeyDown('w');
+    const jumpHeld = () => !!auto?.leap || JUMP_KEYS.some((key) => k.isKeyDown(key)) || k.isKeyDown('up') || k.isKeyDown('w');
 
     // Falling in the water is harmless: a splash, and you climb back out where it is dry.
     async function splash() {
@@ -679,7 +705,7 @@ async function boot() {
     function standIn(x, y, anim, opacity = 1) {
       player.hidden = true;
       player.paused = true;
-      return k.add([k.sprite('player', { anim, flipX: player.flipX }), k.pos(x, y), k.anchor('bot'), k.opacity(opacity), k.z(-6.5)]);
+      return k.add([k.sprite('player', { anim, flipX: player.flipX }), k.pos(x, y), k.anchor('bot'), k.opacity(opacity), k.z(Z.rider)]);
     }
 
     async function arrive(t) {
@@ -699,7 +725,7 @@ async function boot() {
         // Up from the shaft in the hub, down from the canopy in the blog room.
         const from = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 16;
         p = standIn(cx, from, 'idle');
-        p.z = 10;
+        p.z = Z.player;
         await tween(from, GROUND_Y, 0.9, (v) => { o.y = v; p.pos.y = v; }, k.easings.easeOutQuad);
         shake(1);
         sound.play('thud');
@@ -710,7 +736,7 @@ async function boot() {
         const startX = room === 'hub' ? m.home.x : m.home.x - 8;
         m.pos = k.vec2(startX, room === 'hub' ? CEILING_Y - 30 : H + 30);
         p = standIn(startX, m.pos.y + HANG, 'hang');
-        p.z = 8.5; // behind the moth, so its body covers the hands
+        p.z = Z.carried; // behind the moth, so its body covers the hands
         const ride = p.onUpdate(() => { p.pos = m.pos.add(0, HANG); });
         if (room !== 'hub') await tween(m.pos.clone(), k.vec2(startX, GROUND_Y - 44), 0.7, (v) => { m.pos = v; }, k.easings.easeOutQuad);
         const drop = k.vec2(room === 'hub' ? m.home.x + 18 : SOCIALS_EDGE + 12, GROUND_Y - HANG);
@@ -727,7 +753,7 @@ async function boot() {
         o.sail = 1;
         o.x = inPond ? width + 40 : -t.w - 50;
         p = standIn(o.x + t.w / 2, t.y, 'idle');
-        p.z = 10;
+        p.z = Z.player;
         p.flipX = inPond;
         const ride = p.onUpdate(() => { p.pos = k.vec2(o.x + t.w / 2, t.y + o.bob); });
         await tween(o.x, t.x, 1.4, (v) => { o.x = v; }, k.easings.easeOutQuad);
@@ -755,12 +781,13 @@ async function boot() {
           p.play('idle');
         } else {
           // Back on the island: you spring up out of the hole and land beside it.
-          p = standIn(cx, GROUND_Y + 14, 'jump', 0);
+          p = standIn(cx, GROUND_Y + 28, 'jump');
+          p.z = Z.player; // between the pit and the sand in front of it
           puff(k.vec2(cx, GROUND_Y - 1), 10, { c: '#e8c98a', spread: 30, up: 22 });
-          tween(0, 1, 0.15, (v) => { p.opacity = v; });
-          await tween(0, 1, 0.55, (s) => { p.pos = k.vec2(cx - s * 16, GROUND_Y + 14 - s * 14 - Math.sin(s * Math.PI) * 26); }, k.easings.linear);
+          await tween(GROUND_Y + 28, GROUND_Y - 8, 0.28, (v) => { p.pos.y = v; }, k.easings.easeOutQuad); // straight up until clear of the rim
+          await tween(0, 1, 0.35, (s) => { p.pos = k.vec2(cx - s * 18, GROUND_Y - 8 + s * 8 - Math.sin(s * Math.PI) * 14); }, k.easings.linear);
           p.play('idle');
-          puff(k.vec2(cx - 16, GROUND_Y - 1), 4, { c: '#e8c98a' });
+          puff(k.vec2(cx - 18, GROUND_Y - 1), 4, { c: '#e8c98a' });
           facing = 1;
         }
       }
@@ -787,7 +814,7 @@ async function boot() {
         p.play('idle');
         await tween(1, 0, 0.25, (v) => { p.opacity = v; });
       } else if (t.kind === 'lift') {
-        p.z = 10;
+        p.z = Z.player;
         p.play('idle');
         p.pos.x = cx;
         const to = room === 'hub' ? GROUND_Y + 34 : CEILING_Y - 24;
@@ -799,7 +826,7 @@ async function boot() {
         m.back?.cancel();
         m.back = null;
         m.busy = true;
-        p.z = 8.5;
+        p.z = Z.carried;
         p.play('idle');
         await tween(m.pos.clone(), k.vec2(p.pos.x, p.pos.y - HANG), 0.4, (v) => { m.pos = v; }, k.easings.easeOutQuad);
         p.play('hang');
@@ -818,7 +845,7 @@ async function boot() {
         // Cast off: the sail fills and the boat carries you away.
         const inPond = room === 'hub';
         p.play('idle');
-        p.z = 10;
+        p.z = Z.player;
         const off = p.pos.x - o.x;
         o.dir = inPond ? 1 : -1;
         p.onUpdate(() => { p.pos = k.vec2(o.x + off, t.y + o.bob); });
@@ -835,18 +862,34 @@ async function boot() {
           puff(k.vec2(cx, GROUND_Y - 1), 6, { c: '#e8c98a' });
           await tween(GROUND_Y, -24, 0.55, (v) => { p.pos.y = v; }, k.easings.easeOutQuad);
         } else {
-          // Into the hole: a hop over it, then down out of sight in a spray of sand.
+          // Into the pit: a hop over it, then down behind its near rim in a spray of sand.
+          p.z = Z.player;
           p.play('jump');
           const from = p.pos.clone();
-          await tween(0, 1, 0.3, (s) => { p.pos = k.vec2(from.x + (cx - from.x) * s, GROUND_Y - Math.sin(s * Math.PI) * 10); }, k.easings.linear);
+          await tween(0, 1, 0.3, (s) => { p.pos = k.vec2(from.x + (cx - from.x) * s, GROUND_Y + s * 4 - Math.sin(s * Math.PI) * 14); }, k.easings.linear);
           p.play('fall');
           puff(k.vec2(cx, GROUND_Y - 1), 12, { c: '#e8c98a', spread: 30, up: 26 });
-          tween(1, 0, 0.3, (v) => { p.opacity = v; });
-          await tween(GROUND_Y, GROUND_Y + 16, 0.35, (v) => { p.pos.y = v; }, k.easings.easeInQuad);
+          await tween(GROUND_Y + 4, GROUND_Y + 28, 0.35, (v) => { p.pos.y = v; }, k.easings.easeInQuad);
         }
       }
       if (live()) goRoom(t.to);
     }
+
+    // Put a label over a spot in the garden, kept inside the picture.
+    function place(el, x, y, camX) {
+      const half = el.offsetWidth / 2 + 6;
+      const left = (x - (camX - W / 2)) * scale - pan;
+      el.style.left = `${Math.max(half, Math.min(shownW - half, left))}px`;
+      el.style.top = `${y * scale}px`;
+    }
+    labels.replaceChildren();
+    const named = room !== 'hub' ? [] : things.filter((t) => t.to && t.kind !== 'boat').map((t) => {
+      const el = document.createElement('a');
+      el.href = hashFor(t.to);
+      el.textContent = t.to;
+      labels.append(el);
+      return { el, t };
+    });
 
     const near = () => {
       let best = null;
@@ -863,7 +906,8 @@ async function boot() {
         if (t.kind === 'bush') continue;
         const pad = t.person || t.creature || t.kind === 'wolf' ? 8 : 4; // wanderers move, so they are a little easier to reach
         if (player.pos.x < t.x - pad || player.pos.x > t.x + t.w + pad) continue;
-        const d = Math.abs(player.pos.x - (t.x + t.w / 2));
+        // Where the wolf stands over someone with something to read, they answer first.
+        const d = Math.abs(player.pos.x - (t.x + t.w / 2)) + (t.kind === 'wolf' ? 8 : 0);
         if (d < bestD) { bestD = d; best = t; }
       }
       return best;
@@ -902,7 +946,7 @@ async function boot() {
     function show(opts) {
       state.panelOpen = true;
       sound.play('page');
-      openPanel({ ...opts, onClose: () => { state.panelOpen = false; canvas.focus(); } });
+      openPanel({ ...opts, onClose: () => { state.panelOpen = false; focusGame(); } });
     }
 
     function interact(event) {
@@ -910,16 +954,17 @@ async function boot() {
       if (sitting && event === 'up') return;
       const t = near();
       const action = t ? triggerFor(t, event) : null;
+      if (action) { use(t, action); return; }
+      // Many people press up to jump. When up opens nothing, it jumps.
+      if (event === 'up' && !sitting) pressJump(jump);
+    }
+
+    function use(t, action) {
       // Every character (people, the socials animals, the wolf) opens a chat instead.
-      const chat = action && t ? chatFor(t, room) : null;
+      const chat = chatFor(t, room);
       if (chat) {
         if (!player.isGrounded()) return;
         openChat(t, objs[t.id], chat);
-        return;
-      }
-      // Many people press up to jump. When up opens nothing, it jumps.
-      if (!action) {
-        if (event === 'up' && !sitting) pressJump(jump);
         return;
       }
       const o = objs[t.id];
@@ -1009,7 +1054,7 @@ async function boot() {
         k.sprite('slash', { anim: 'swing', flipX: facing < 0 }),
         k.pos(player.pos.add(facing * 3, -9)),
         k.anchor(facing > 0 ? 'left' : 'right'),
-        k.opacity(0.95), k.lifespan(0.16, { fade: 0.06 }), k.z(12),
+        k.opacity(0.95), k.lifespan(0.16, { fade: 0.06 }), k.z(Z.effect),
       ]);
       s.onUpdate(() => { s.pos = player.pos.add(facing * 3, -9); });
       // Hit box in front of the character, from a little above the head down to the ground.
@@ -1045,12 +1090,49 @@ async function boot() {
       talk(t, o);
       ring(center);
       puff(center, 8, { c: '#ffe9a8', spread: 26, up: 18 });
-      const g = k.add([k.sprite(`glyph-${t.link}`), k.pos(center), k.anchor('center'), k.opacity(1), k.z(13)]);
+      const g = k.add([k.sprite(`glyph-${t.link}`), k.pos(center), k.anchor('center'), k.opacity(1), k.z(Z.effect)]);
       k.tween(center.y, center.y - 18, 0.9, (v) => { g.pos.y = v; }, k.easings.easeOutQuad);
       k.wait(0.5, () => k.tween(1, 0, 0.4, (v) => { g.opacity = v; }).onEnd(() => g.destroy()));
       sound.play('chime');
       const link = content.links.find((l) => l.id === t.link);
       window.open(link.url, '_blank', 'noopener');
+    }
+
+    // ---------- mouse and touch: click somewhere to walk there, click a thing to use it ----------
+    const at = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: (e.clientX - rect.left) / scale + cam.x - W / 2, y: (e.clientY - rect.top) / scale };
+    };
+    const thingAt = ({ x, y }) => {
+      const pad = 6;
+      const top = (t) => Math.min(t.y, GROUND_Y - 24);
+      const hits = things.filter((t) => clickFor(t) && x > t.x - pad && x < t.x + t.w + pad && y > top(t) - pad && y < GROUND_Y + 14);
+      return hits.sort((a, b) => Math.abs(a.x + a.w / 2 - x) - Math.abs(b.x + b.w / 2 - x))[0] ?? null;
+    };
+    pointer = {
+      click(e) {
+        if (!canMove(state)) return;
+        const p = at(e);
+        const t = thingAt(p);
+        auto = t ? { t, stuck: 0 } : { x: p.x, stuck: 0 };
+      },
+      move(e) { canvas.style.cursor = canMove(state) && thingAt(at(e)) ? 'pointer' : ''; },
+    };
+    // The way to walk for `auto` this frame: -1, 0 or 1. Uses the thing on arrival.
+    function autoDir(dt) {
+      const { t } = auto;
+      const d = (t ? t.x + t.w / 2 : auto.x) - player.pos.x;
+      if (t?.kind === 'boat') {
+        // A running jump off the end of the jetty, or off the shore.
+        const edge = t.back ? player.pos.x < ISLAND.shoreX + 8 : player.pos.x > POND.jettyEnd - 8;
+        if (edge && !auto.leap) { auto.leap = true; pressJump(jump); }
+        return Math.abs(d) < 2 ? 0 : Math.sign(d);
+      }
+      auto.stuck = Math.abs(vx) < 5 ? auto.stuck + dt : 0;
+      if (Math.abs(d) > 3 && auto.stuck < 0.3) return Math.sign(d);
+      auto = null;
+      if (t && Math.abs(d) < 16 && !sitting) use(t, clickFor(t));
+      return 0;
     }
 
     // Jump keys: remembered for a moment, so a press just before landing still counts.
@@ -1075,7 +1157,9 @@ async function boot() {
       if (movable) {
         if (k.isKeyDown('left') || k.isKeyDown('a')) dir -= 1;
         if (k.isKeyDown('right') || k.isKeyDown('d')) dir += 1;
-      }
+        if (dir !== 0) auto = null; // the keys take over
+        else if (auto) dir = autoDir(dt);
+      } else auto = null;
       if (sitting && dir !== 0) { sitting = false; player.gravityScale = 1; }
       const grounded = player.isGrounded();
       if (sitting || player.paused) vx = 0;
@@ -1117,31 +1201,29 @@ async function boot() {
       const waves = audioLib.waveLevel(room, player.pos.x, POND.jettyStart);
       sound.ambience({ waves, birds: room === 'island' ? 0 : 1 - waves });
       k.setCamPos(camX, H / 2);
-
-      // Hint text above the nearest thing.
-      const t = !state.transitioning && !state.panelOpen ? near() : null;
-      if (t) hintFor.last = t;
-      // While fading out, the hint keeps following its thing, so a pan does not leave it behind.
-      const ht = t ?? hintFor.last;
-      if (ht && !t && objs[ht.id]) {
-        const rect = canvas.getBoundingClientRect();
-        const stage = canvas.parentElement.getBoundingClientRect();
-        const hx = ht.kind === 'moth' ? objs[ht.id].home.x : ht.x + ht.w / 2;
-        hint.style.left = `${rect.left - stage.left + (hx - (camX - W / 2)) * scale}px`;
+      const slack = W * scale - shownW;
+      if (slack > 0 || pan > 0) {
+        const want = Math.max(0, Math.min(slack, (player.pos.x - camX + W / 2) * scale - shownW / 2));
+        pan = Math.round(pan + (want - pan) * Math.min(1, dt * 6));
+        canvas.style.transform = `translateX(${-pan}px)`;
       }
+
+      // Hint text above the nearest thing. The moth hovers out over the open air, off its exit box.
+      const midX = (o) => (o.kind === 'moth' ? objs[o.id].home.x : o.x + o.w / 2);
+      const t = !state.transitioning && !state.panelOpen ? near() : null;
       if (t) {
-        const rect = canvas.getBoundingClientRect();
-        const stage = canvas.parentElement.getBoundingClientRect();
-        // Over the thing itself; the moth hovers out over the open air, off its exit box.
-        const hx = t.kind === 'moth' ? objs[t.id].home.x : t.x + t.w / 2;
-        hint.style.left = `${rect.left - stage.left + (hx - (camX - W / 2)) * scale}px`;
-        G.hint = { x: hx, text: hintFor(t) };
-        hint.style.top = `${rect.top - stage.top + hintTop(t) * scale}px`;
+        hintFor.last = t;
         hint.textContent = hintFor(t);
-        hint.classList.add('on');
-      } else {
-        hint.classList.remove('on');
-        G.hint = null;
+        G.hint = { x: midX(t), text: hint.textContent };
+      } else G.hint = null;
+      hint.classList.toggle('on', !!t);
+      // While fading out, the hint keeps following its thing, so a pan does not leave it behind.
+      const ht = hintFor.last;
+      if (ht && objs[ht.id]) place(hint, midX(ht), hintTop(ht), camX);
+      // The names over the ways out of the garden, so nobody has to walk up to learn what they are.
+      for (const { el, t: to } of named) {
+        place(el, midX(to), hintTop(to), camX);
+        el.classList.toggle('off', t === to || state.transitioning || Math.abs((midX(to) - camX + W / 2) * scale - pan - shownW / 2) > shownW / 2);
       }
 
       // The bush rustles while you walk through it, with a puff of leaves as you step in.
@@ -1165,12 +1247,9 @@ async function boot() {
         tipFrom ??= player.pos.x;
         if (Math.abs(player.pos.x - tipFrom) > 24) tip = 'jump';
       }
-      if (tip && room === 'hub' && !state.transitioning && !state.panelOpen && !player.hidden) {
-        const rect = canvas.getBoundingClientRect();
-        const stage = canvas.parentElement.getBoundingClientRect();
+      if (tip && !touch && room === 'hub' && !state.transitioning && !state.panelOpen && !player.hidden) {
         tipEl.textContent = tip === 'walk' ? '← → to walk' : 'space to jump';
-        tipEl.style.left = `${rect.left - stage.left + (player.pos.x - (camX - W / 2)) * scale}px`;
-        tipEl.style.top = `${rect.top - stage.top + (player.pos.y - 26) * scale}px`;
+        place(tipEl, player.pos.x, player.pos.y - 26, camX);
         tipEl.classList.add('on');
       } else {
         tipEl.classList.remove('on');
@@ -1182,9 +1261,9 @@ async function boot() {
 
     G.ready = true;
     G.built = true;
-    const shown = hideLoading();
+    showGame();
     setFade(false);
-    canvas.focus();
+    focusGame();
     const done = () => {
       if (!live()) return;
       tipFrom = null; // the walk tip measures from where you can first move in this room
@@ -1194,12 +1273,8 @@ async function boot() {
       G.player.y = player.pos.y;
       G.moving = false;
     };
-    // Nothing moves, and the arrival waits, until the loading screen starts to fade.
-    shown.then(() => {
-      if (!live()) return;
-      if (entry) arrive(entry).then(done);
-      else done();
-    });
+    if (entry) arrive(entry).then(done);
+    else done();
   });
 
   // ---------- global keys and focus ----------
@@ -1209,11 +1284,11 @@ async function boot() {
       return;
     }
     // Keep game keys working after a click elsewhere.
-    if (!isPanelOpen() && document.activeElement !== canvas && GAME_KEYS.includes(e.key)) {
-      canvas.focus();
-    }
+    if (!isPanelOpen() && document.activeElement === document.body && GAME_KEYS.includes(e.key)) focusGame();
   });
-  document.getElementById('stage').addEventListener('mousedown', () => setTimeout(() => canvas.focus()));
+  canvas.addEventListener('mousedown', () => setTimeout(focusGame));
+  canvas.addEventListener('click', (e) => pointer?.click(e));
+  canvas.addEventListener('mousemove', (e) => pointer?.move(e));
 
   // Kaplay hears keys only on the canvas. When the page loses focus (for example a link sign
   // opened a new tab), the key-up goes elsewhere; release every game key so none stays held.
@@ -1230,11 +1305,10 @@ async function boot() {
     if (!e.persisted) return;
     G.ready = false;
     state.transitioning = false;
-    k.go('world', { room: parseRoute(location.hash) });
+    k.go('world', { room: isSection() ? 'hub' : parseRoute(location.hash) });
   });
 
   k.onLoad(() => {
-    loadStep();
     G.room = null;
     k.go('world', { room: tidyHash() });
   });

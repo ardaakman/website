@@ -15,7 +15,7 @@ test('the blog room is a moonlit garden, not a copy of the hub', async () => {
   const { caveTheme } = await import('../site/game/scenery.js');
   const hub = caveTheme('hub');
   const blog = caveTheme('blog');
-  for (const key of ['sky', 'grass', 'far', 'canopyLeaf']) assert.notDeepEqual(blog[key], hub[key], key);
+  for (const key of ['sky', 'grass', 'far', 'canopy']) assert.notDeepEqual(blog[key], hub[key], key);
   assert.deepEqual(caveTheme('about').grass, hub.grass, 'the other rooms keep the garden colours');
 });
 

@@ -163,3 +163,20 @@ Research brief (Celeste's public player code, Pittman's "Building a Better Jump"
 - Posts may carry a `blurb:` line in their front matter; the blog room's characters say it when asked.
 - Choices are { reply | act | close }. Hovering moves the highlight without rebuilding the list, so clicks land.
 - The wolf is a real-looking but friendly wolf: head up, dark eye, soft coat, tail up.
+
+## Round 17 (2026-12-21): a personal site first
+
+Arda: improve the landing page as much as possible, "while keeping it in fact a personal website, rather than a full fledged game"; fix the z axis, the colour palette and the design language.
+
+- **One page for everyone.** The home page is HTML: greeting, garden, then about, projects, blog, interests and contact. The garden is its picture. This replaces Round 12's split: phones get the same page, `mode.js` is gone, and `simple.html` only redirects. A still picture shows until the garden runs, and stays if it cannot.
+- **One source for the words.** `npm run build` fills the marked parts of `site/index.html` from `content.js` and the posts, with the sprites as inline SVG.
+- **No keyboard needed.** A click or tap walks there; on a thing, it uses it (the boat gets a running jump). The ways out of the hub have name tags, which are links. Arrow keys belong to the garden only while it is on screen. Tab leaves it. Out of view it stops and is silent. On phones the picture is taller and pans with the traveller.
+- **Depth** has one table, `layers.js`. Vines, ropes and whoever rides up go behind the canopy; mist stays behind the path; people walk on three lanes, lower is nearer; everyone has a shadow; some grass grows in front of feet; dark leaves drift along the bottom edge.
+- **Palette:** far layers sit near the sky's colour and nearer ones are darker and greener, so people stand out. Sky, leaves and soil are painted once into dithered strips (`paint.js`). From 18:00 to 6:00 on the visitor's clock the garden is at sunset (`?time=evening` shows it).
+- **Page look** (`theme.css`): the page is the soil under the garden, links are the traveller's red scarf, gold marks only what is active. Two typefaces: Jersey 15 for names and labels, Newsreader for reading.
+
+### Follow-up: where am I
+
+Arda could not tell which page he was on. `here.js` now marks one entry of the top menu in lamp gold (the room while the garden is in view, otherwise the section being read), hangs the room's name on a wooden sign in the garden, and names the browser tab. The menu gained `home` and `interests` (the burrow counts as interests) and stays at the top while scrolling, except on small screens.
+
+Same day: the full key legend is back under the garden; links in the box keep one underline; the work history follows Arda's LinkedIn (page and characters share the text in `content.js`); the island's pit is drawn in two parts (`hole`, `holeFront`) so you climb in between them.

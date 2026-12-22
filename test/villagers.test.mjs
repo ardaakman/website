@@ -41,3 +41,13 @@ test('a villager stops and turns to face you when you come near', () => {
   for (let i = 0; i < 120; i++) stepVillager(v, 1 / 60, 70, rnd);
   assert.equal(v.x, x, 'stands still while you are near');
 });
+
+test('nobody stops right in front of someone who is standing still', () => {
+  const v = makeVillager(100, { minX: 0, maxX: 300 }, () => 0.5);
+  const other = { x: 105, walking: false };
+  v.pause = 0;
+  v.target = v.x;
+  stepVillager(v, 1 / 60, 9999, () => 0.9, [v, other]);
+  assert.equal(v.pause, 0, 'moves on instead of resting');
+  assert.ok(Math.abs(v.target - other.x) > VILLAGER.apart);
+});
