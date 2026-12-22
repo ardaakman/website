@@ -29,7 +29,7 @@ a:hover { color: var(--scarf); }
 h1, h2, h3 { font-family: var(--pixel); font-weight: 400; line-height: 1.1; text-wrap: balance; }
 
 /* ---------- top of every page ---------- */
-.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 28px; padding: 20px 0 16px; font-family: var(--pixel); font-size: 21px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 28px; padding: 14px 0 8px; font-family: var(--pixel); font-size: 21px; }
 .top a { text-decoration-color: transparent; }
 .top a:hover { text-decoration-color: var(--scarf); }
 /* Where you are now: lit like a lamp. */
@@ -43,7 +43,7 @@ h1, h2, h3 { font-family: var(--pixel); font-weight: 400; line-height: 1.1; text
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--sage); }
 
 /* ---------- home ---------- */
-.hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 14px 0 20px; }
+.hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 4px 0 14px; }
 .hello h1 { font-size: 56px; line-height: 0.95; }
 .hello p { color: var(--sage); font-size: 20px; }
 .part { display: grid; grid-template-columns: 1fr 3fr; gap: 12px 40px; padding: 44px 0; border-top: 2px solid var(--line); scroll-margin-top: 12px; }

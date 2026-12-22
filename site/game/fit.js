@@ -3,7 +3,7 @@
 // each of its pixels covers a whole number of screen pixels.
 (function () {
   var W = 320, H = 180;
-  var CHROME = 236; // the header, the greeting and the line under the picture
+  var CHROME = 140; // the header and the greeting above the picture; the line under it may sit just past the fold
   var PHONE = 600; // narrower than this, show a taller picture that pans with the traveller
   var root = document.documentElement;
   window.fitStage = function () {
